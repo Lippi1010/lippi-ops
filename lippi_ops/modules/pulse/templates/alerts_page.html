@@ -1,0 +1,585 @@
+{% extends "base.html" %}
+
+{% block title %}告警中心{% endblock %}
+{% block page_title %}告警中心{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .batch-bar {
+        display: none;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 18px;
+        margin-bottom: 16px;
+        border-radius: 12px;
+        background: rgba(59,130,246,0.12);
+        border: 1px solid rgba(59,130,246,0.2);
+    }
+    .note-list {
+        display: grid;
+        gap: 6px;
+        margin-top: 8px;
+    }
+    .note-item {
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: rgba(255,255,255,0.03);
+        border: 1px solid rgba(255,255,255,0.06);
+        font-size: 12px;
+    }
+    .alert-main {
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+    .alert-detail {
+        margin-top: 4px;
+        color: var(--text-secondary);
+        font-size: 12px;
+        white-space: pre-wrap;
+    }
+    .alert-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+    }
+    .meta-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        border: 1px solid var(--border-light);
+        background: rgba(255,255,255,0.03);
+        color: var(--text-secondary);
+    }
+    .ignore-panel {
+        margin-bottom: 16px;
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        background: var(--bg-card);
+        overflow: hidden;
+    }
+    .ignore-panel-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        cursor: pointer;
+    }
+    .ignore-panel-body {
+        display: none;
+        padding: 0 16px 16px;
+    }
+    .ignore-panel.active .ignore-panel-body {
+        display: block;
+    }
+    .ignore-rule-list {
+        display: grid;
+        gap: 10px;
+    }
+    .ignore-rule-item {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+        align-items: start;
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border-light);
+        background: rgba(255,255,255,0.03);
+    }
+    .ignore-rule-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+    }
+    .list-top-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 0 12px;
+        flex-wrap: wrap;
+    }
+    .top-pagination-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        margin-left: auto;
+    }
+    .alerts-list-body.collapsed-list {
+        display: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <select class="form-select" style="width:140px;" id="filter-status" onchange="loadAlerts(1)">
+        <option value="">全部状态</option>
+        <option value="active">活动</option>
+        <option value="acknowledged">已确认</option>
+        <option value="resolved">已解决</option>
+    </select>
+    <select class="form-select" style="width:140px;" id="filter-severity" onchange="loadAlerts(1)">
+        <option value="">全部级别</option>
+        <option value="critical">严重</option>
+        <option value="warning">警告</option>
+        <option value="info">信息</option>
+    </select>
+    <select class="form-select" style="width:160px;" id="filter-type" onchange="loadAlerts(1)">
+        <option value="">全部类型</option>
+        <option value="storage_trap">存储 Trap</option>
+        <option value="offline">设备离线</option>
+        <option value="cpu_temp">温度</option>
+        <option value="fan">风扇</option>
+        <option value="power">电源</option>
+        <option value="disk">磁盘</option>
+        <option value="memory">内存</option>
+        <option value="hardware">硬件状态</option>
+    </select>
+    <select class="form-select" style="width:160px;" id="filter-notify" onchange="loadAlerts(1)">
+        <option value="">全部通知状态</option>
+        <option value="waiting">等待延迟</option>
+        <option value="pending">待发送</option>
+        <option value="failed">发送失败</option>
+        <option value="sent">已发送</option>
+        <option value="disabled">未启用通知</option>
+    </select>
+    <select class="form-select" style="width:118px;" id="page-size" onchange="changePageSize()">
+        <option value="10">10 条/页</option>
+        <option value="30">30 条/页</option>
+        <option value="50">50 条/页</option>
+    </select>
+    <div style="margin-left:auto;display:flex;gap:10px;">
+        {% if session.get('user_role') == 'admin' %}
+        <button class="btn btn-outline" onclick="clearResolved()">清理已解决</button>
+        {% endif %}
+        <button class="btn btn-primary" onclick="loadAlerts(1)">刷新</button>
+    </div>
+</div>
+
+{% if session.get('user_role') == 'admin' %}
+<div class="ignore-panel" id="ignored-trap-panel">
+    <div class="ignore-panel-header" onclick="toggleIgnoredPanel()">
+        <div>
+            <div style="font-weight:700;color:var(--text-primary);">已忽略 Trap</div>
+            <div style="font-size:12px;color:var(--text-muted);">恢复规则</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+            <span id="ignored-trap-count" class="meta-chip">0 条</span>
+            <button class="btn btn-outline btn-sm" type="button" onclick="event.stopPropagation(); loadIgnoredTraps();">刷新</button>
+        </div>
+    </div>
+    <div class="ignore-panel-body">
+        <div id="ignored-trap-list" class="ignore-rule-list">
+            <div style="color:var(--text-muted);font-size:12px;">加载中...</div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if session.get('user_role') in ['admin', 'operator'] %}
+<div class="batch-bar" id="batch-bar">
+    <span>已选择 <strong id="selected-count">0</strong> 条告警</span>
+    <button class="btn btn-primary" onclick="batchAction('acknowledge')">批量确认</button>
+    <button class="btn btn-outline" onclick="batchAction('resolve')">批量解决</button>
+    {% if session.get('user_role') == 'admin' %}
+    <button class="btn btn-outline" onclick="batchIgnoreTrap()">批量忽略 Trap</button>
+    {% endif %}
+    <button class="btn btn-outline" onclick="selectAll(false)">取消选择</button>
+</div>
+{% endif %}
+
+<div class="panel">
+    <div class="panel-header">
+        <h2>告警列表 <span id="alert-total" style="font-size:12px;color:var(--text-muted);font-weight:400;"></span></h2>
+    </div>
+    <div class="panel-body">
+        <div class="list-top-controls">
+            <button type="button" class="btn btn-outline btn-sm" id="alerts-toggle-list" onclick="toggleAlertsList()">折叠清单</button>
+            <div id="pagination-top" class="top-pagination-actions"></div>
+        </div>
+        <div class="alerts-list-body table-scroll-region" id="alerts-list-body">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    {% if session.get('user_role') in ['admin', 'operator'] %}
+                    <th style="width:40px;"><input type="checkbox" id="select-all" onclick="selectAll(this.checked)"></th>
+                    {% endif %}
+                    <th>时间</th>
+                    <th>设备</th>
+                    <th>类型</th>
+                    <th>级别</th>
+                    <th>内容 / Trap字段</th>
+                    <th>通知</th>
+                    <th>状态</th>
+                    {% if session.get('user_role') in ['admin', 'operator'] %}
+                    <th>操作</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody id="alerts-tbody">
+                <tr><td colspan="9" style="text-align:center;padding:36px;color:var(--text-muted);">加载中...</td></tr>
+            </tbody>
+        </table>
+        </div>
+        <div id="pagination" style="display:flex;justify-content:center;gap:6px;padding:16px;"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentPage = 1;
+    let pageSize = 10;
+    const selectedIds = new Set();
+    let ignoredTrapRules = [];
+    const alertTypeLabels = {
+        offline: '设备离线',
+        cpu_temp: '温度',
+        fan: '风扇',
+        power: '电源',
+        disk: '磁盘',
+        memory: '内存',
+        hardware: '硬件状态',
+        storage_trap: '存储 Trap'
+    };
+
+    function renderNotes(notes) {
+        if (!notes || !notes.length) return '';
+        return `
+            <div class="note-list">
+                ${notes.slice(0, 3).map(note => `
+                    <div class="note-item">
+                        <div style="font-weight:600;color:var(--text-primary);">${escapeHtml(note.username)} / ${escapeHtml(note.action)} / ${escapeHtml(note.created_at)}</div>
+                        <div>${escapeHtml(note.note || '-')}</div>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+    }
+
+    function renderNotify(alert) {
+        const stateLabels = {
+            waiting: '等待延迟',
+            pending: '待发送',
+            failed: '发送失败',
+            sent: '已发送',
+            disabled: '未启用',
+            resolved: '已解决'
+        };
+        const tags = [];
+        if (alert.notified_email) tags.push('邮件');
+        if (alert.notified_wechat) tags.push('企微');
+        const state = alert.notify_state || (tags.length ? 'sent' : 'pending');
+        const stateClass = state === 'failed' ? 'critical' : state === 'waiting' || state === 'pending' ? 'warning' : 'info';
+        const details = [];
+        if (alert.notify_due_at && state === 'waiting') details.push(`预计: ${escapeHtml(alert.notify_due_at)}`);
+        if (alert.last_notify_attempt_at) details.push(`尝试: ${escapeHtml(alert.last_notify_attempt_at)}`);
+        if (alert.email_notify_attempts || alert.wechat_notify_attempts) details.push(`次数: 邮件 ${alert.email_notify_attempts || 0} / 企微 ${alert.wechat_notify_attempts || 0}`);
+        if (alert.notify_error) details.push(`错误: ${escapeHtml(alert.notify_error)}`);
+        return `
+            <div><span class="severity-badge ${stateClass}">${stateLabels[state] || state}</span> ${tags.map(tag => `<span class="severity-badge info">${tag}</span>`).join(' ')}</div>
+            ${details.length ? `<div style="margin-top:6px;color:var(--text-muted);font-size:12px;line-height:1.5;">${details.join('<br>')}</div>` : ''}
+        `;
+    }
+
+    function renderTrapMeta(alert) {
+        if (alert.alert_type !== 'storage_trap') return '';
+        const chips = [];
+        if (alert.device_model) chips.push(`型号: ${escapeHtml(alert.device_model)}`);
+        if (alert.trap_source_ip) chips.push(`来源: ${escapeHtml(alert.trap_source_ip)}`);
+        if (alert.trap_oid) chips.push(`OID: ${escapeHtml(alert.trap_oid)}`);
+        if (alert.trap_oid_label) chips.push(`标签: ${escapeHtml(alert.trap_oid_label)}`);
+        if (alert.trap_received_at) chips.push(`接收: ${escapeHtml(alert.trap_received_at)}`);
+        if (alert.trap_varbind_count) chips.push(`VarBind: ${escapeHtml(alert.trap_varbind_count)}`);
+        if (alert.trap_is_recovery) chips.push('恢复事件');
+        if (!chips.length) return '';
+        return `<div class="alert-meta">${chips.map(item => `<span class="meta-chip">${item}</span>`).join('')}</div>`;
+    }
+
+    function toggleIgnoredPanel(forceOpen = null) {
+        const panel = document.getElementById('ignored-trap-panel');
+        if (!panel) return;
+        const active = forceOpen === null ? !panel.classList.contains('active') : !!forceOpen;
+        panel.classList.toggle('active', active);
+    }
+
+    function renderIgnoredTraps() {
+        const countBox = document.getElementById('ignored-trap-count');
+        const listBox = document.getElementById('ignored-trap-list');
+        if (!countBox || !listBox) return;
+        countBox.textContent = `${ignoredTrapRules.length} 条`;
+        if (!ignoredTrapRules.length) {
+            listBox.innerHTML = '<div style="color:var(--text-muted);font-size:12px;">暂无已忽略的 Trap 规则</div>';
+            return;
+        }
+        listBox.innerHTML = ignoredTrapRules.map((rule) => `
+            <div class="ignore-rule-item">
+                <div>
+                    <div class="alert-main">${escapeHtml(rule.message || '-')}</div>
+                    <div class="ignore-rule-meta">
+                        <span class="meta-chip">设备: ${escapeHtml(rule.device_name || '-')}</span>
+                        <span class="meta-chip">来源: ${escapeHtml(rule.source_ip || rule.device_ip || '-')}</span>
+                        <span class="meta-chip">OID: ${escapeHtml(rule.trap_oid || '-')}</span>
+                        <span class="meta-chip">字段: ${escapeHtml(rule.oid_label || '-')}</span>
+                        <span class="meta-chip">命中: ${escapeHtml(rule.hit_count || 0)} 次</span>
+                        <span class="meta-chip">最近命中: ${escapeHtml(rule.last_hit_at || '-')}</span>
+                        <span class="meta-chip">创建人: ${escapeHtml(rule.created_by || '-')}</span>
+                        <span class="meta-chip">创建时间: ${escapeHtml(rule.created_at || '-')}</span>
+                    </div>
+                </div>
+                <div>
+                    <button class="btn btn-outline btn-sm" onclick="restoreIgnoredTrap('${escapeHtml(rule.key)}')">恢复接收</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function loadIgnoredTraps() {
+        if (!IS_ADMIN) return;
+        const data = await apiCall('/api/trap/ignored');
+        if (!data) return;
+        ignoredTrapRules = data.rules || [];
+        renderIgnoredTraps();
+    }
+
+    function renderRows(data) {
+        const tbody = document.getElementById('alerts-tbody');
+        document.getElementById('alert-total').textContent = `${data.total} 条`;
+        if (!data.alerts.length) {
+            const colspan = CAN_HANDLE_ALERTS ? 8 : 7;
+            tbody.innerHTML = `<tr><td colspan="${colspan}" style="text-align:center;padding:36px;color:var(--text-muted);">暂无数据</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = data.alerts.map(alert => `
+            <tr>
+                ${CAN_HANDLE_ALERTS ? `<td><input type="checkbox" class="alert-check" value="${alert.id}" ${selectedIds.has(alert.id) ? 'checked' : ''} onchange="toggleSelect(${alert.id}, this.checked)"></td>` : ''}
+                <td>
+                    <div>${escapeHtml(alert.created_at)}</div>
+                    ${alert.resolved_at ? `<div style="font-size:12px;color:var(--text-muted);">解决: ${escapeHtml(alert.resolved_at)}</div>` : ''}
+                </td>
+                <td>
+                    <div style="font-weight:600;color:var(--text-primary);">${escapeHtml(alert.device_name || '-')}</div>
+                    <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(alert.device_ip || '-')}</div>
+                    ${alert.device_model ? `<div style="font-size:12px;color:var(--text-muted);">${escapeHtml(alert.device_model)}</div>` : ''}
+                </td>
+                <td>${escapeHtml(alertTypeLabels[alert.alert_type] || alert.alert_type)}</td>
+                <td>${severityBadge(alert.severity)}</td>
+                <td style="max-width:420px;">
+                    <div class="alert-main">${escapeHtml(alert.message)}</div>
+                    ${alert.detail ? `<div class="alert-detail">${escapeHtml(alert.detail)}</div>` : ''}
+                    ${renderTrapMeta(alert)}
+                    ${renderNotes(alert.notes)}
+                </td>
+                <td>${renderNotify(alert)}</td>
+                <td>${statusBadge(alert.status)}</td>
+                ${CAN_HANDLE_ALERTS ? `
+                <td style="white-space:nowrap;">
+                    ${alert.status === 'active' ? `<button class="btn btn-outline btn-sm" onclick="ackAlert(${alert.id})">确认</button>` : ''}
+                    ${alert.status !== 'resolved' ? `<button class="btn btn-outline btn-sm" onclick="resolveAlert(${alert.id})">解决</button>` : ''}
+                    ${IS_ADMIN && alert.alert_type === 'storage_trap' && !alert.trap_is_recovery ? `<button class="btn btn-outline btn-sm" onclick="ignoreTrap(${alert.id})">忽略</button>` : ''}
+                    <button class="btn btn-outline btn-sm" onclick="addNote(${alert.id})">备注</button>
+                    ${IS_ADMIN && alert.status === 'resolved' ? `<button class="btn btn-outline btn-sm" onclick="deleteResolvedAlert(${alert.id})">删除</button>` : ''}
+                </td>
+                ` : ''}
+            </tr>
+        `).join('');
+    }
+
+    function toggleAlertsList() {
+        const body = document.getElementById('alerts-list-body');
+        const button = document.getElementById('alerts-toggle-list');
+        if (!body || !button) return;
+        const collapsed = body.classList.toggle('collapsed-list');
+        button.textContent = collapsed ? '展开清单' : '折叠清单';
+    }
+
+    function renderPagination(page, pages) {
+        const boxes = [document.getElementById('pagination'), document.getElementById('pagination-top')].filter(Boolean);
+        if (!pages || pages <= 1) {
+            boxes.forEach((box) => { box.innerHTML = ''; });
+            return;
+        }
+        const buttons = [];
+        for (let i = 1; i <= pages; i += 1) {
+            buttons.push(`<button class="btn ${i === page ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="loadAlerts(${i})">${i}</button>`);
+        }
+        boxes.forEach((box) => { box.innerHTML = buttons.join(''); });
+    }
+
+    function changePageSize() {
+        pageSize = Number(document.getElementById('page-size')?.value || 10);
+        selectedIds.clear();
+        loadAlerts(1);
+    }
+
+    function toggleSelect(id, checked) {
+        if (checked) selectedIds.add(id);
+        else selectedIds.delete(id);
+        updateBatchBar();
+    }
+
+    function selectAll(checked) {
+        selectedIds.clear();
+        document.querySelectorAll('.alert-check').forEach((item) => {
+            item.checked = checked;
+            if (checked) selectedIds.add(Number(item.value));
+        });
+        updateBatchBar();
+    }
+
+    function updateBatchBar() {
+        const bar = document.getElementById('batch-bar');
+        if (!bar) return;
+        document.getElementById('selected-count').textContent = selectedIds.size;
+        bar.style.display = selectedIds.size > 0 ? 'flex' : 'none';
+    }
+
+    async function loadAlerts(page = currentPage) {
+        currentPage = page;
+        let url = `/api/alerts?page=${page}&per_page=${pageSize}`;
+        const status = document.getElementById('filter-status').value;
+        const severity = document.getElementById('filter-severity').value;
+        const alertType = document.getElementById('filter-type').value;
+        const notifyState = document.getElementById('filter-notify').value;
+        if (status) url += `&status=${encodeURIComponent(status)}`;
+        if (severity) url += `&severity=${encodeURIComponent(severity)}`;
+        if (alertType) url += `&alert_type=${encodeURIComponent(alertType)}`;
+        if (notifyState) url += `&notify_state=${encodeURIComponent(notifyState)}`;
+        const data = await apiCall(url);
+        if (!data) return;
+        renderRows(data);
+        renderPagination(data.page, data.pages);
+        updateBatchBar();
+    }
+
+    async function ackAlert(id) {
+        const note = prompt('填写确认备注，可留空：', '') ?? '';
+        const data = await apiCall(`/api/alerts/${id}/ack`, {
+            method: 'POST',
+            body: JSON.stringify({ note })
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            loadAlerts(currentPage);
+        }
+    }
+
+    async function resolveAlert(id) {
+        const note = prompt('填写解决备注，可留空：', '') ?? '';
+        const data = await apiCall(`/api/alerts/${id}/resolve`, {
+            method: 'POST',
+            body: JSON.stringify({ note })
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            loadAlerts(currentPage);
+        }
+    }
+
+    async function addNote(id) {
+        const note = prompt('请输入备注内容：', '');
+        if (note === null) return;
+        if (!note.trim()) {
+            showToast('备注不能为空', 'warning');
+            return;
+        }
+        const data = await apiCall(`/api/alerts/${id}/note`, {
+            method: 'POST',
+            body: JSON.stringify({ note })
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            loadAlerts(currentPage);
+        }
+    }
+
+    async function batchAction(action) {
+        if (!selectedIds.size) return;
+        const note = prompt('填写批量处理备注，可留空：', '') ?? '';
+        const data = await apiCall('/api/alerts/batch-action', {
+            method: 'POST',
+            body: JSON.stringify({ ids: Array.from(selectedIds), action, note })
+        });
+        if (data) {
+            selectedIds.clear();
+            showToast(data.message, 'success');
+            loadAlerts(currentPage);
+        }
+    }
+
+    async function batchIgnoreTrap() {
+        if (!selectedIds.size) return;
+        if (!confirm('确定把选中的 Trap 告警加入忽略吗？规则按“这台设备 + 同 Trap 字段”匹配，后续不会再接收和转发这些字段。')) return;
+        const data = await apiCall('/api/trap/ignored', {
+            method: 'POST',
+            body: JSON.stringify({ alert_ids: Array.from(selectedIds) })
+        });
+        if (data) {
+            selectedIds.clear();
+            showToast(data.message, 'success');
+            await loadIgnoredTraps();
+            toggleIgnoredPanel(true);
+            loadAlerts(currentPage);
+        }
+    }
+
+    async function clearResolved() {
+        if (!confirm('确定清理所有已解决告警吗？')) return;
+        const data = await apiCall('/api/alerts/clear', {
+            method: 'POST',
+            body: JSON.stringify({})
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            loadAlerts(1);
+        }
+    }
+
+    async function deleteResolvedAlert(id) {
+        if (!confirm('确定删除这条已解决告警吗？')) return;
+        const data = await apiCall(`/api/alerts/${id}`, {
+            method: 'DELETE'
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            loadAlerts(currentPage);
+        }
+    }
+
+    async function ignoreTrap(id) {
+        if (!confirm('确定忽略这类 Trap 告警吗？忽略后，这台设备上的同 OID、同消息的 Trap 将不再接收，也不再转发到企业微信。')) return;
+        const data = await apiCall('/api/trap/ignored', {
+            method: 'POST',
+            body: JSON.stringify({ alert_id: id })
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            await loadIgnoredTraps();
+            toggleIgnoredPanel(true);
+            loadAlerts(currentPage);
+        }
+    }
+
+    async function restoreIgnoredTrap(ruleKey) {
+        if (!confirm('确定恢复这条已忽略的 Trap 接收吗？')) return;
+        const data = await apiCall(`/api/trap/ignored/${encodeURIComponent(ruleKey)}/restore`, {
+            method: 'POST',
+            body: JSON.stringify({})
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            loadIgnoredTraps();
+        }
+    }
+
+    loadAlerts();
+    loadIgnoredTraps();
+</script>
+{% endblock %}

@@ -1,0 +1,8 @@
+flask==3.1.3
+flask-sqlalchemy==3.1.1
+sqlalchemy==2.0.48
+apscheduler==3.11.2
+pysnmp==7.1.22
+pysnmp-mibs==0.1.6
+openpyxl==3.1.5
+gunicorn==25.1.0

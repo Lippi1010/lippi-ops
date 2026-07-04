@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lippi Ops 登录</title>
+  <link rel="stylesheet" href="/ops-assets/css/ops.css?v={{ version }}">
+  <style>
+    :root{color-scheme:dark;--bg:#020817;--panel:#071b33;--line:rgba(116,169,255,.35);--line-hot:rgba(27,174,255,.92);--text:#edf7ff;--muted:#a7b8ce;--blue:#0b84ff;--cyan:#17d9ff;--deep:#073fd5;--icon:#aebbd0;--placeholder:#94a7bf;--glow:0 0 38px rgba(0,133,255,.30),0 24px 90px rgba(0,0,0,.50)}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:"Segoe UI","Microsoft YaHei","PingFang SC",Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .login-page{position:relative;min-height:100vh;display:grid;place-items:center;overflow:hidden;padding:40px;background:radial-gradient(circle at 28% 46%,rgba(0,119,255,.24),transparent 28%),radial-gradient(circle at 72% 22%,rgba(23,217,255,.12),transparent 26%),linear-gradient(135deg,#061a33 0%,#020817 48%,#01040c 100%)}
+    .login-tech-backdrop{position:absolute;inset:0;pointer-events:none;opacity:.78;background-image:linear-gradient(90deg,rgba(34,135,255,.10) 1px,transparent 1px),linear-gradient(0deg,rgba(34,135,255,.08) 1px,transparent 1px),radial-gradient(circle,rgba(0,133,255,.42) 0 2px,transparent 3px);background-size:86px 86px,86px 86px,260px 210px;mask-image:linear-gradient(90deg,rgba(0,0,0,.74),transparent 76%)}
+    .login-tech-backdrop::before,.login-tech-backdrop::after{content:"";position:absolute;height:1px;background:linear-gradient(90deg,transparent,rgba(23,137,255,.74),transparent);box-shadow:0 72px 0 rgba(0,87,255,.35),0 150px 0 rgba(23,217,255,.22),0 245px 0 rgba(0,87,255,.20)}.login-tech-backdrop::before{left:-8%;right:50%;top:26%}.login-tech-backdrop::after{left:50%;right:-8%;top:63%}
+    .login-shell{position:relative;z-index:1;width:min(1250px,100%);min-height:650px;display:grid;grid-template-columns:1.05fr .95fr;gap:92px;align-items:center}
+    .login-visual{display:grid;place-items:center;text-align:center}.ops-logo-mark{display:block;overflow:hidden;border:1px solid rgba(142,191,255,.58);background:#07182e;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 42px rgba(0,132,255,.44),0 26px 88px rgba(0,0,0,.48);object-fit:cover}.login-logo{margin-inline:auto}.hero-logo{width:220px;height:220px;border-radius:46px}.panel-logo{width:102px;height:102px;border-radius:24px;margin-bottom:22px}
+    .brand-title{margin:30px 0 10px;font-family:"Arial Narrow","Bahnschrift SemiCondensed","Segoe UI",Arial,sans-serif;font-size:64px;line-height:1;font-weight:800;font-stretch:condensed;letter-spacing:14px;text-transform:uppercase;background:linear-gradient(180deg,#ffffff 0%,#c7d9ee 32%,#8edcff 57%,#00b7ff 76%,#126dff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 1px 0 rgba(255,255,255,.55),0 0 18px rgba(8,176,255,.32),0 0 42px rgba(0,119,255,.24);filter:drop-shadow(0 10px 24px rgba(0,0,0,.34))}.brand-title span{letter-spacing:13px}.brand-subtitle{position:relative;display:inline-block;margin:0;color:#f8fbff;font-size:21px;font-weight:300;letter-spacing:11px;text-shadow:0 0 14px rgba(255,255,255,.20),0 0 22px rgba(0,150,255,.18)}.brand-subtitle::before,.brand-subtitle::after{content:"";position:absolute;top:50%;width:78px;height:1px;background:linear-gradient(90deg,transparent,rgba(0,179,255,.95) 72%,rgba(0,179,255,.95))}.brand-subtitle::before{right:calc(100% + 18px)}.brand-subtitle::after{left:calc(100% + 18px);transform:scaleX(-1)}
+    .login-panel{position:relative;display:grid;place-items:center;min-height:620px;padding:48px;border:1px solid var(--line);border-radius:26px;background:linear-gradient(180deg,rgba(11,31,57,.86),rgba(4,15,31,.86));box-shadow:var(--glow);backdrop-filter:blur(18px);overflow:hidden}.login-panel::before,.login-panel::after{content:"";position:absolute;left:28px;right:28px;height:1px;background:linear-gradient(90deg,transparent,var(--line-hot),transparent)}.login-panel::before{top:0;box-shadow:0 0 20px var(--line-hot)}.login-panel::after{bottom:0;box-shadow:0 0 20px var(--line-hot)}
+    .login-panel-card{width:100%;max-width:500px}.panel-head{text-align:center;margin-bottom:34px}.panel-head h2{margin:0;font-size:42px;line-height:1;font-family:"Arial Narrow","Bahnschrift SemiCondensed","Segoe UI",Arial,sans-serif;font-weight:800;font-stretch:condensed;letter-spacing:10px;text-transform:uppercase;background:linear-gradient(180deg,#ffffff 0%,#c8d8ed 35%,#71dcff 66%,#008cff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 18px rgba(0,180,255,.30),0 0 36px rgba(0,89,255,.22)}.panel-head p{position:relative;display:inline-block;margin:18px 0 0;color:#eef7ff;font-size:16px;font-weight:300;letter-spacing:8px}.panel-head p::before,.panel-head p::after{content:"";position:absolute;top:50%;width:68px;height:1px;background:linear-gradient(90deg,transparent,rgba(0,180,255,.92))}.panel-head p::before{right:calc(100% + 14px)}.panel-head p::after{left:calc(100% + 14px);transform:scaleX(-1)}
+    .ops-form{display:grid;gap:22px}.login-field{height:58px;display:grid;grid-template-columns:44px 1fr;align-items:center;border:1px solid rgba(147,178,221,.38);border-radius:9px;background:rgba(3,14,29,.66);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}.password-field{grid-template-columns:44px 1fr 46px}.login-field:focus-within{border-color:var(--line-hot);box-shadow:0 0 0 3px rgba(0,132,255,.16),0 0 26px rgba(23,217,255,.10)}.field-icon,.password-toggle{display:grid;place-items:center;color:var(--icon);opacity:.88}.field-icon svg,.password-toggle svg{width:22px;height:22px;stroke-width:1.45}.password-toggle{width:42px;height:42px;border:0;background:transparent;cursor:pointer;padding:0}.password-toggle:hover{color:#d8e6f7;opacity:1}.password-toggle .icon-eye-off{display:none}.password-toggle.is-visible .icon-eye{display:none}.password-toggle.is-visible .icon-eye-off{display:block}.login-field input{width:100%;height:100%;border:0;background:transparent;color:var(--text);font-size:17px;font-weight:300;letter-spacing:.3px;outline:0;padding:0 16px 0 0}.login-field input::placeholder{color:var(--placeholder);font-weight:300;opacity:.82}
+    .form-error{min-height:20px;margin:0;color:#ffb4b4;font-size:13px;text-align:center}.login-submit{height:62px;border:1px solid rgba(23,217,255,.86);border-radius:9px;color:#fff;font-size:24px;font-weight:700;letter-spacing:16px;text-indent:16px;cursor:pointer;background:linear-gradient(135deg,#12a8ff,#064ee4 62%,#0788ff);box-shadow:0 16px 38px rgba(10,103,255,.32),inset 0 1px 0 rgba(255,255,255,.25)}.login-submit span{display:inline-block;letter-spacing:16px;text-indent:16px}.login-submit:disabled{opacity:.72;cursor:not-allowed}
+    @media(max-width:980px){.login-page{padding:24px}.login-shell{grid-template-columns:1fr;gap:34px}.hero-logo{width:150px;height:150px;border-radius:34px}.brand-title{font-size:42px;letter-spacing:5px}.brand-subtitle{font-size:16px;letter-spacing:6px}.login-panel{min-height:auto;padding:32px 24px}.panel-head h2{font-size:30px}}
+  </style>
+</head>
+<body class="login-page">
+  <div class="login-tech-backdrop" aria-hidden="true"></div>
+  <main class="login-shell">
+    <section class="login-visual" aria-label="Lippi Ops">
+      <div>
+        <img class="ops-logo-mark login-logo hero-logo" src="/ops-assets/img/lippi-ops-logo.png?v={{ version }}" alt="Lippi Ops">
+        <h1 class="brand-title">LIPPI <span>OPS</span></h1>
+        <p class="brand-subtitle">智能运维管理平台</p>
+      </div>
+    </section>
+    <section class="login-panel">
+      <div class="login-panel-card">
+        <div class="panel-head">
+          <img class="ops-logo-mark login-logo panel-logo" src="/ops-assets/img/lippi-ops-logo.png?v={{ version }}" alt="Lippi Ops">
+          <h2>LIPPI OPS</h2>
+          <p>智能运维管理平台</p>
+        </div>
+        <form id="loginForm" class="ops-form">
+          <label class="login-field">
+            <span class="field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="7.6" r="4.2" stroke="currentColor" stroke-linecap="round"/><path d="M4.8 20.2c.9-4.3 3.3-6.5 7.2-6.5s6.3 2.2 7.2 6.5" stroke="currentColor" stroke-linecap="round"/></svg></span>
+            <input name="username" autocomplete="username" autofocus required placeholder="用户名 / Username">
+          </label>
+          <label class="login-field password-field">
+            <span class="field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="5.6" y="10.2" width="12.8" height="9.2" rx="1.8" stroke="currentColor"/><path d="M8.3 10.2V7.8a3.7 3.7 0 0 1 7.4 0v2.4M12 14.1v2" stroke="currentColor" stroke-linecap="round"/></svg></span>
+            <input id="passwordInput" name="password" type="password" autocomplete="current-password" required placeholder="密码 / Password">
+            <button id="passwordToggle" class="password-toggle" type="button" aria-label="显示密码">
+              <svg class="icon-eye" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.8 12s2.8-5 8.2-5 8.2 5 8.2 5-2.8 5-8.2 5-8.2-5-8.2-5Z" stroke="currentColor" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.4" stroke="currentColor"/></svg>
+              <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4l16 16M9.4 6.8A8.7 8.7 0 0 1 12 6.4c5.4 0 8.2 5.6 8.2 5.6a13 13 0 0 1-2.2 2.8M14.2 14.6a3 3 0 0 1-4-4M6.8 8.7A13.2 13.2 0 0 0 3.8 12s2.8 5.6 8.2 5.6c1 0 1.9-.2 2.7-.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </label>
+          <p id="loginError" class="form-error" role="alert"></p>
+          <button class="login-submit" type="submit"><span>登 录</span></button>
+        </form>
+      </div>
+    </section>
+  </main>
+  <script>
+    const form = document.getElementById("loginForm");
+    const errorBox = document.getElementById("loginError");
+    const passwordInput = document.getElementById("passwordInput");
+    const passwordToggle = document.getElementById("passwordToggle");
+    passwordToggle.addEventListener("click", () => {
+      const visible = passwordInput.type === "text";
+      passwordInput.type = visible ? "password" : "text";
+      passwordToggle.classList.toggle("is-visible", !visible);
+      passwordToggle.setAttribute("aria-label", visible ? "显示密码" : "隐藏密码");
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errorBox.textContent = "";
+      const button = form.querySelector('button[type="submit"]');
+      const buttonText = button.querySelector("span");
+      button.disabled = true;
+      buttonText.textContent = "登录中";
+      try {
+        const payload = Object.fromEntries(new FormData(form).entries());
+        const response = await fetch("/api/core/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "登录失败");
+        window.location.href = "/";
+      } catch (error) {
+        errorBox.textContent = error.message;
+        button.disabled = false;
+        buttonText.textContent = "登 录";
+      }
+    });
+  </script>
+</body>
+</html>

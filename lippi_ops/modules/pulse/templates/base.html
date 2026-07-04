@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lippi Pulse - {% block title %}{% endblock %}</title>
+    <meta name="description" content="Lippi Pulse">
+    <script>
+        (() => {
+            const opsTheme = localStorage.getItem("lippi-ops-theme");
+            const legacyMap = { paper: "warm", ocean: "blue", graphite: "dark", premium: "dark", light: "clear" };
+            const savedTheme = opsTheme || localStorage.getItem("lippipulse-theme") || "clear";
+            document.documentElement.setAttribute("data-theme", legacyMap[savedTheme] || savedTheme);
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ request.script_root or '' }}/static/css/style.css?v={{ config.APP_VERSION }}">
+    <link rel="stylesheet" href="{{ request.script_root or '' }}/static/css/platform-panel.css?v={{ config.APP_VERSION }}">
+    <script src="{{ request.script_root or '' }}/static/js/echarts.min.js?v={{ config.APP_VERSION }}"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg-primary: #0a0f1c;
+            --bg-secondary: #101827;
+            --bg-card: #162033;
+            --bg-card-hover: #1c2940;
+            --bg-input: #0f172a;
+            --border-color: rgba(88, 116, 154, .28);
+            --border-light: rgba(88, 116, 154, .18);
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #8ca0b8;
+            --accent-blue: #2f80d0;
+            --accent-cyan: #128071;
+            --accent-purple: #7c3aed;
+            --accent-gradient: linear-gradient(135deg, #1769c2, #128071);
+            --status-online: #10b981;
+            --status-offline: #ef4444;
+            --status-warning: #f59e0b;
+            --status-critical: #dc2626;
+            --status-unknown: #64748b;
+            --radius-sm: 6px;
+            --radius-md: 8px;
+            --radius-lg: 10px;
+            --shadow-lg: 0 18px 46px rgba(15, 23, 42, .22);
+            --platform-font: "Segoe UI", "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+            --header-title-size:34px;
+            --header-kicker-size:12px;
+            --header-subtitle-size:13px;
+        }
+        html[data-theme="clear"], html[data-theme="cloud"], html[data-theme="blue"], html[data-theme="green"], html[data-theme="warm"] {
+            color-scheme: light;
+            --bg-primary: #f3f6fa;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --bg-card-hover: #f8fbff;
+            --bg-input: #f7fafc;
+            --border-color: #d8e3ef;
+            --border-light: #edf2f7;
+            --text-primary: #102033;
+            --text-secondary: #34465d;
+            --text-muted: #64758a;
+            --accent-blue: #1769c2;
+            --accent-cyan: #128071;
+            --accent-gradient: linear-gradient(135deg, #1769c2, #128071);
+            --shadow-lg: 0 16px 38px rgba(24, 35, 52, .08);
+        }
+        html[data-theme="cloud"] { --bg-primary: #eef3f8; --accent-blue: #3f6f91; --accent-cyan: #50758f; }
+        html[data-theme="blue"] { --bg-primary: #eef5ff; --accent-blue: #1d4ed8; --accent-cyan: #0f6fae; }
+        html[data-theme="green"] { --bg-primary: #eff8f3; --accent-blue: #14735b; --accent-cyan: #19906f; }
+        html[data-theme="warm"] {
+            --bg-primary: #f8f3ec;
+            --bg-secondary: #fffdf8;
+            --bg-card: #fffdf8;
+            --border-color: #eadbc8;
+            --text-primary: #2a2118;
+            --text-secondary: #5f4b38;
+            --text-muted: #7b6958;
+            --accent-blue: #9a5a20;
+            --accent-cyan: #14735b;
+            --accent-gradient: linear-gradient(135deg, #9a5a20, #14735b);
+        }
+        * { box-sizing: border-box; }
+        html { height: 100%; }
+        body {
+            margin: 0;
+            height: 100%;
+            min-height: 100vh;
+            overflow-x: hidden;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: var(--platform-font);
+            font-size: 14px;
+        }
+        a { color: inherit; text-decoration: none; }
+        button, input, select, textarea { font-family: var(--platform-font); }
+        .platform-layout { display: grid; grid-template-columns: 224px minmax(0, 1fr); height: 100vh; min-height: 100vh; overflow: hidden; }
+        .platform-sidebar {
+            position:sticky;
+            top:0;
+            height: 100vh;
+            min-height: 0;
+            display: flex;
+            flex-direction:column;
+            padding: 20px 14px;
+            overflow:hidden;
+            background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-secondary) 100%);
+            border-right: 1px solid var(--border-color);
+            box-shadow: 10px 0 34px rgba(15, 23, 42, .05);
+            z-index: 110;
+        }
+        .platform-brand {
+            display: grid;
+            justify-items: center;
+            gap: 10px;
+            padding: 10px 8px 22px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-primary);
+            font-size: 20px;
+            font-weight: 900;
+        }
+        .brand-logo {
+            width: 104px;
+            height: 104px;
+            border-radius: 24px;
+            object-fit: cover;
+            border: 1px solid rgba(23, 105, 194, .18);
+            box-shadow: 0 18px 40px rgba(23, 105, 194, .16);
+            background: #07182e;
+        }
+        .platform-nav { flex: 1; min-height: 0; display: grid; gap: 8px; align-content: start; grid-auto-rows: min-content; overflow-y: auto; padding: 16px 0; }
+        .platform-nav a, .module-tabs .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 42px;
+            padding: 0 14px;
+            border: 1px solid transparent;
+            border-radius: var(--radius-lg);
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .platform-nav a.active, .platform-nav a:hover, .module-tabs .nav-item.active, .module-tabs .nav-item:hover {
+            color: var(--accent-blue);
+            background: linear-gradient(90deg, rgba(23, 105, 194, .10), rgba(18, 128, 113, .06));
+            border-color: var(--border-light);
+            box-shadow: inset 3px 0 0 var(--accent-blue);
+        }
+        .nav-dot { width: 8px; height: 8px; border-radius: 99px; background: currentColor; flex: 0 0 auto; opacity: .72; }
+        .platform-footer { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-color); }
+        .platform-user { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card); box-shadow: 0 10px 24px rgba(15, 23, 42, .04); }
+        .platform-user strong { color: var(--text-primary); font-size: 13px; }
+        .platform-user span { color: var(--text-muted); font-size: 12px; }
+        .platform-footer a, .platform-footer button {
+            display: grid;
+            place-items: center;
+            min-height: 40px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .platform-footer .primary-action { border-color: transparent; background: var(--accent-gradient); color: #fff; }
+        .main-content { min-width: 0; height: 100vh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+        .module-topbar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            flex: 0 0 auto;
+            min-height:116px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            padding:28px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .page-heading { display: grid; gap: 7px; }
+        .module-kicker { color: var(--accent-blue); font-size: 12px; font-weight: 900; }
+        .page-title { margin: 0; color: var(--text-primary); font-size: 34px; font-weight: 900; line-height: 1.14; letter-spacing: 0; }
+        .clock {
+            display: inline-flex;
+            align-items: center;
+            min-height: 34px;
+            padding: 0 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            background: var(--bg-card);
+            color: var(--text-muted);
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+        }
+        .module-tabs {
+            position: sticky;
+            top: 116px;
+            z-index: 45;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 56px;
+            padding: 10px 28px;
+            overflow-x: auto;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .page-content { flex: 1; min-height: 0; overflow: auto; padding: 24px 28px 32px; }
+        .page-content:has(.device-table-wrap),
+        .page-content:has(.table-scroll-region) {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .page-content:has(.device-table-wrap) > .toolbar,
+        .page-content:has(.table-scroll-region) > .toolbar,
+        .page-content:has(.device-table-wrap) > .bulk-bar {
+            flex: 0 0 auto;
+            position: relative;
+            z-index: 2;
+        }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-card, .panel { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+        .stat-card { position: relative; overflow: hidden; padding: 20px; }
+        .stat-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent-gradient); }
+        .stat-card.online::before { background: var(--status-online); }
+        .stat-card.offline::before { background: var(--status-offline); }
+        .stat-card.warning::before { background: var(--status-warning); }
+        .stat-card.critical::before { background: var(--status-critical); }
+        .stat-label { color: var(--text-muted); font-weight: 800; }
+        .stat-value { color: var(--text-primary); }
+        .stat-card.online .stat-value { color: var(--status-online); }
+        .stat-card.offline .stat-value { color: var(--status-offline); }
+        .stat-card.warning .stat-value { color: var(--status-warning); }
+        .stat-card.critical .stat-value { color: var(--status-critical); }
+        .panel { overflow: hidden; margin-bottom: 24px; }
+        .page-content:has(.device-table-wrap) > .panel,
+        .page-content:has(.table-scroll-region) > .panel {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border-color); }
+        .panel-header h2, .panel-header h3 { margin: 0; color: var(--text-primary); font-size: 16px; font-weight: 900; }
+        .panel-body { padding: 0; }
+        .page-content:has(.device-table-wrap) .panel-body,
+        .page-content:has(.table-scroll-region) .panel-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .panel-body.padded { padding: 20px; }
+        .pulse-list-top-controls { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border-light); }
+        .pulse-list-collapsed { display: none !important; }
+        .table-scroll-region {
+            flex: 1 1 auto;
+            min-height: 240px;
+            max-height: calc(100vh - 390px);
+            overflow: auto;
+            overscroll-behavior: contain;
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+        }
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th, .data-table td { padding: 12px 16px; border-bottom: 1px solid var(--border-light); text-align: left; vertical-align: middle; }
+        .data-table th { color: var(--text-primary); font-size: 13px; font-weight: 900; }
+        .device-table-wrap .data-table th,
+        .table-scroll-region .data-table th,
+        .panel-body:has(.data-table) .data-table th {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            background: var(--bg-card);
+            box-shadow: 0 1px 0 var(--border-light);
+        }
+        .data-table td { color: var(--text-secondary); }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 34px;
+            padding: 0 14px;
+            border: 1px solid transparent;
+            border-radius: var(--radius-sm);
+            background: var(--bg-card);
+            font-weight: 800;
+            cursor: pointer;
+        }
+        .btn-primary { background: var(--accent-gradient); color: #fff; }
+        .btn-outline { color: var(--text-secondary); border-color: var(--border-color); }
+        .btn-outline:hover { color: var(--accent-blue); border-color: var(--accent-blue); }
+        .btn-sm { min-height: 32px; padding: 0 12px; font-size: 12px; }
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            min-height: 38px;
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            outline: none;
+            background: var(--bg-input);
+            color: var(--text-primary);
+        }
+        .status-badge, .severity-badge, .type-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 24px;
+            padding: 0 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+        .status-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+        .status-badge.online, .severity-badge.info { background: rgba(16, 185, 129, .12); color: var(--status-online); }
+        .status-badge.offline, .status-badge.critical, .severity-badge.critical { background: rgba(220, 38, 38, .12); color: var(--status-critical); }
+        .status-badge.warning, .severity-badge.warning { background: rgba(245, 158, 11, .14); color: var(--status-warning); }
+        .status-badge.unknown { background: rgba(100, 116, 139, .14); color: var(--status-unknown); }
+        .status-badge.active { background: rgba(245, 158, 11, .14); color: var(--status-warning); }
+        .status-badge.acknowledged { background: rgba(47, 128, 208, .14); color: var(--accent-blue); }
+        .status-badge.resolved { background: rgba(16, 185, 129, .12); color: var(--status-online); }
+        .type-badge.icmp { background: rgba(18, 128, 113, .14); color: var(--accent-cyan); }
+        .type-badge.idrac { background: rgba(124, 58, 237, .14); color: var(--accent-purple); }
+        .type-badge.trap { background: rgba(239, 68, 68, .12); color: var(--status-offline); }
+        .modal-overlay{display:none;position:fixed;inset:0;z-index:900;align-items:center;justify-content:center;padding:24px;background:rgba(2, 6, 23, .72)}
+        .modal-overlay.active{display:flex}
+        .modal { display: none; width: 560px; max-width: min(92vw, 560px); max-height: 86vh; overflow: hidden; flex-direction:column; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: var(--shadow-lg); }
+        .modal.active,.modal-overlay.active>.modal{display:flex}
+        .modal-header, .modal-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border-color); }
+        .modal-footer { justify-content: flex-end; border-top: 1px solid var(--border-color); border-bottom: 0; }
+        .modal-body { flex: 1; overflow: auto; padding: 20px; }
+        .modal-close { border: 0; background: transparent; color: var(--text-muted); font-size: 20px; cursor: pointer; }
+        .toast-container { position: fixed; top: 18px; right: 18px; z-index: 2000; display: grid; gap: 8px; }
+        .toast { min-width: 280px; padding: 12px 16px; border: 1px solid var(--border-color); border-left: 4px solid var(--accent-blue); border-radius: var(--radius-md); background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow-lg); transition: opacity .2s ease, transform .2s ease; }
+        .toast.error { border-left-color: var(--status-offline); }
+        .toast.success { border-left-color: var(--status-online); }
+        .toast.warning { border-left-color: var(--status-warning); }
+        @media (max-width: 1100px) {
+            .platform-layout { grid-template-columns: 1fr; }
+            .platform-sidebar { position: static; height: auto; }
+            .platform-nav, .platform-footer, .module-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); display: grid; }
+            .module-tabs { position: static; }
+        }
+        @media (max-width: 768px) {
+            .platform-nav, .platform-footer, .module-tabs { grid-template-columns: 1fr; }
+            .module-topbar { min-height: 96px; padding: 22px; }
+            .page-title { font-size: 28px; }
+            .page-content { padding: 18px; }
+        }
+        body {
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+        .platform-layout {
+            grid-template-columns: 232px minmax(0, 1fr);
+            align-items: start;
+        }
+        .platform-sidebar {
+            position: sticky;
+            top: 0;
+            align-self: start;
+            height: 100vh;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .platform-nav {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            align-content: start;
+            grid-auto-rows: min-content;
+        }
+        .platform-nav a,
+        .platform-footer a,
+        .platform-footer button,
+        .module-tabs .nav-item,
+        .btn {
+            transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+        }
+        .platform-nav a:hover,
+        .platform-footer a:hover,
+        .platform-footer button:hover,
+        .btn:hover {
+            transform: translateY(-1px);
+        }
+        .module-topbar {
+            background: linear-gradient(180deg, color-mix(in srgb, var(--bg-card) 88%, var(--bg-secondary) 12%), var(--bg-secondary));
+        }
+        .data-table th {
+            color: var(--text-primary);
+            background: color-mix(in srgb, var(--bg-card) 72%, var(--bg-secondary) 28%);
+        }
+        @media (max-width: 1100px) {
+            .platform-layout { grid-template-columns: 1fr; }
+            .platform-sidebar {
+                position: static;
+                height: auto;
+                min-height: auto;
+                overflow: visible;
+            }
+            .platform-nav {
+                flex: none;
+                overflow: visible;
+            }
+        }
+    </style>
+    {% block extra_styles %}{% endblock %}
+    <link rel="stylesheet" href="/ops-assets/css/platform-unified.css?v={{ config.APP_VERSION }}">
+</head>
+<body>
+    <div class="app-layout platform-layout" data-platform-shell>
+        <aside class="platform-sidebar">
+            <a class="platform-brand" href="/">
+                <img class="brand-logo ops-logo-mark" data-ops-mark="logo" src="/ops-assets/img/lippi-ops-logo.png?v={{ config.APP_VERSION }}" alt="Lippi Ops">
+                <span>Lippi Ops</span>
+            </a>
+            <nav class="platform-nav" aria-label="Platform navigation">
+                <a href="/"><span class="nav-dot"></span>&#x603B;&#x89C8;</a>
+                <a class="active" href="/pulse/"><span class="nav-dot"></span>Lippi Pulse</a>
+                <a href="/vcheck/"><span class="nav-dot"></span>Lippi vCheck</a>
+                <a href="/cmdb/"><span class="nav-dot"></span>Lippi CMDB</a>
+                <a href="/iam/"><span class="nav-dot"></span>Lippi IAM</a>
+            </nav>
+            <div class="platform-footer">
+                <div class="platform-user">
+                    <strong data-platform-user>{{ session.get('username', '-') }}</strong>
+                    <span data-platform-role>{{ session.get('user_role', 'readonly') }}</span>
+                </div>
+                {% if session.get('user_role') in ['superadmin', 'admin'] %}
+                <a href="#users" data-ops-action="users" onclick="return openPulsePlatformPanel(event, 'users');">&#x7528;&#x6237;&#x7BA1;&#x7406;</a>
+                <a href="/audit" data-ops-action="audit">&#x5BA1;&#x8BA1;&#x65E5;&#x5FD7;</a>
+                <a href="#settings" data-ops-action="settings" onclick="return openPulsePlatformPanel(event, 'settings');">&#x7CFB;&#x7EDF;&#x8BBE;&#x7F6E;</a>
+                {% endif %}
+                <a href="#about" data-ops-action="about" onclick="return openPulsePlatformPanel(event, 'about');">&#x5173;&#x4E8E;</a>
+                <button class="primary-action" type="button" data-ops-action="logout" onclick="logoutOps()">&#x9000;&#x51FA;&#x767B;&#x5F55;</button>
+            </div>
+        </aside>
+        <main class="main-content module-workspace">
+            <header class="top-bar module-topbar" data-platform-page-header>
+                <div class="page-heading">
+                    <span class="module-kicker" data-platform-kicker>Lippi Ops &#x5DE5;&#x4F5C;&#x533A;</span>
+                    <h1 class="page-title" data-platform-title>{% block page_title %}{% endblock %}</h1>
+                </div>
+                <div class="top-actions">
+                    <span class="clock" id="clock" data-platform-clock></span>
+                </div>
+            </header>
+            <nav class="module-tabs" aria-label="Lippi Pulse navigation">
+                <a href="{{ request.script_root or '' }}/" class="nav-item {% if request.path == '/' %}active{% endif %}">&#x4EEA;&#x8868;&#x76D8;</a>
+                <a href="{{ request.script_root or '' }}/devices" class="nav-item {% if request.path == '/devices' %}active{% endif %}">&#x8BBE;&#x5907;&#x7BA1;&#x7406;</a>
+                <a href="{{ request.script_root or '' }}/alerts" class="nav-item {% if request.path == '/alerts' %}active{% endif %}">
+                    <span>&#x544A;&#x8B66;&#x4E2D;&#x5FC3;</span>
+                    <span class="nav-badge" id="alert-count-badge" style="display:none;">0</span>
+                </a>
+                {% if session.get('user_role') in ['superadmin', 'admin'] %}
+                <a href="{{ request.script_root or '' }}/trap-diagnostics" class="nav-item {% if request.path == '/trap-diagnostics' %}active{% endif %}">Trap &#x8BCA;&#x65AD;</a>
+                <a href="{{ request.script_root or '' }}/settings" class="nav-item {% if request.path == '/settings' %}active{% endif %}">&#x7CFB;&#x7EDF;&#x8BBE;&#x7F6E;</a>
+                {% endif %}
+            </nav>
+            <div class="page-content module-shell">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script>
+        const MODULE_BASE = '{{ request.script_root or "" }}';
+        const USER_ROLE = '{{ session.get("user_role", "readonly") }}';
+        const IS_ADMIN = USER_ROLE === "admin";
+        const CAN_HANDLE_ALERTS = USER_ROLE === "admin" || USER_ROLE === "operator";
+
+        function moduleUrl(path) {
+            const value = String(path || "");
+            if (!value.startsWith("/")) return value;
+            return `${MODULE_BASE}${value}`;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[ch]));
+        }
+
+        function normalizePlatformTheme(theme) {
+            const legacy = { paper: "warm", ocean: "blue", graphite: "dark", premium: "dark", light: "clear" };
+            const allowed = new Set(["clear", "cloud", "blue", "green", "warm", "dark"]);
+            return allowed.has(theme) ? theme : (legacy[theme] || "clear");
+        }
+
+        function applyTheme(theme) {
+            const nextTheme = normalizePlatformTheme(theme);
+            document.documentElement.setAttribute("data-theme", nextTheme);
+            localStorage.setItem("lippi-ops-theme", nextTheme);
+            localStorage.setItem("lippiTheme", nextTheme);
+            localStorage.setItem("lippipulse-theme", nextTheme);
+        }
+
+        async function apiCall(url, options = {}) {
+            const headers = { ...(options.headers || {}) };
+            if (!(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
+            try {
+                const resp = await fetch(moduleUrl(url), { ...options, headers });
+                const contentType = resp.headers.get("content-type") || "";
+                if (resp.status === 401) {
+                    window.location.href = "/login";
+                    return null;
+                }
+                if (!resp.ok && !contentType.includes("application/json")) {
+                    showToast(`\u8bf7\u6c42\u5931\u8d25 (${resp.status})`, "error");
+                    return null;
+                }
+                if (contentType.includes("application/json")) {
+                    const data = await resp.json();
+                    if (!resp.ok) {
+                        showToast(data.error || "\u8bf7\u6c42\u5931\u8d25", "error");
+                        return null;
+                    }
+                    return data;
+                }
+                return resp;
+            } catch (error) {
+                showToast(`\u7f51\u7edc\u9519\u8bef: ${error.message}`, "error");
+                return null;
+            }
+        }
+
+        async function logoutOps() {
+            try {
+                await fetch("/api/core/logout", { method: "POST" });
+            } catch (error) {
+                // Standalone Pulse deployments do not have the Lippi Ops core endpoint.
+            }
+            window.location.href = "/login";
+        }
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            if (!container) return;
+            const toast = document.createElement("div");
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translateX(24px)";
+                setTimeout(() => toast.remove(), 220);
+            }, 3500);
+        }
+
+        function statusBadge(status) {
+            const safeStatus = String(status || "unknown");
+            const labels = {
+                online: "\u5728\u7ebf",
+                offline: "\u79bb\u7ebf",
+                warning: "\u544a\u8b66",
+                critical: "\u4e25\u91cd",
+                unknown: "\u672a\u77e5",
+                active: "\u6d3b\u52a8",
+                acknowledged: "\u5df2\u786e\u8ba4",
+                resolved: "\u5df2\u89e3\u51b3"
+            };
+            return `<span class="status-badge ${escapeHtml(safeStatus)}"><span class="dot"></span>${labels[safeStatus] || escapeHtml(safeStatus)}</span>`;
+        }
+
+        function severityBadge(severity) {
+            const safeSeverity = String(severity || "info");
+            const labels = { info: "\u4fe1\u606f", warning: "\u8b66\u544a", critical: "\u4e25\u91cd" };
+            return `<span class="severity-badge ${escapeHtml(safeSeverity)}">${labels[safeSeverity] || escapeHtml(safeSeverity)}</span>`;
+        }
+
+        function typeBadge(type) {
+            const safeType = String(type || "icmp");
+            const labels = { icmp: "ICMP", idrac: "iDRAC", trap: "\u5b58\u50a8 Trap" };
+            return `<span class="type-badge ${escapeHtml(safeType)}">${labels[safeType] || escapeHtml(safeType)}</span>`;
+        }
+
+        function formatTime(value) {
+            return value || "-";
+        }
+
+        function pulsePlatformVersion() {
+            const nodes = Array.from(document.querySelectorAll("script[src*='?v='],link[href*='?v=']"));
+            for (const node of nodes) {
+                const source = node.getAttribute("src") || node.getAttribute("href") || "";
+                const match = source.match(/[?&]v=([^&]+)/);
+                if (match) return decodeURIComponent(match[1]);
+            }
+            return "{{ config.APP_VERSION }}";
+        }
+
+        function closePulsePlatformPanel() {
+            const overlay = document.getElementById("platformPanelOverlay");
+            if (!overlay) return;
+            overlay.remove();
+        }
+
+        function openPulsePlatformPanel(event, action) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (typeof event.stopImmediatePropagation === "function") event.stopImmediatePropagation();
+            }
+            const labels = { users: "用户管理", settings: "系统设置", about: "关于" };
+            if (!labels[action]) return false;
+            closePulsePlatformPanel();
+            const overlay = document.createElement("div");
+            overlay.id = "platformPanelOverlay";
+            overlay.style.cssText = "position:fixed;inset:0;z-index:10000;display:flex;background:rgba(15,23,42,.36);";
+            overlay.addEventListener("click", (clickEvent) => {
+                if (clickEvent.target === overlay) closePulsePlatformPanel();
+            });
+            if (action === "about") {
+                overlay.style.alignItems = "center";
+                overlay.style.justifyContent = "center";
+                overlay.style.padding = "24px";
+                overlay.innerHTML = `
+                    <section role="dialog" aria-modal="true" aria-label="关于" style="width:min(420px,calc(100vw - 32px));padding:24px;border:1px solid #d9e3ee;border-radius:14px;background:#fff;color:#142033;box-shadow:0 18px 48px rgba(24,35,52,.16);">
+                        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:18px;">
+                            <h2 style="margin:0;font-size:24px;font-weight:900;">关于</h2>
+                            <button type="button" onclick="closePulsePlatformPanel()" style="min-height:38px;padding:0 14px;border:1px solid #d9e3ee;border-radius:8px;background:#fff;color:#142033;font-weight:800;cursor:pointer;">关闭</button>
+                        </div>
+                        <div style="display:grid;gap:12px;">
+                            <p style="margin:0;display:flex;justify-content:space-between;gap:18px;color:#64748b;"><span>产品：</span><strong style="color:#142033;">Lippi Ops</strong></p>
+                            <p style="margin:0;display:flex;justify-content:space-between;gap:18px;color:#64748b;"><span>版本：</span><strong style="color:#142033;">${escapeHtml(pulsePlatformVersion())}</strong></p>
+                            <p style="margin:0;display:flex;justify-content:space-between;gap:18px;color:#64748b;"><span>支持联系：</span><strong style="color:#142033;">Lippi</strong></p>
+                        </div>
+                    </section>
+                `;
+            } else {
+                overlay.style.alignItems = "stretch";
+                overlay.style.justifyContent = "flex-end";
+                overlay.innerHTML = `
+                    <section role="dialog" aria-modal="true" aria-label="${labels[action]}" style="width:min(760px,100vw);height:100vh;overflow:hidden;border-left:1px solid rgba(148,163,184,.32);background:#fff;box-shadow:-24px 0 80px rgba(15,23,42,.18);">
+                        <iframe title="${labels[action]}" src="/?ops_panel=${encodeURIComponent(action)}#${encodeURIComponent(action)}" style="width:100%;height:100%;border:0;background:#fff;"></iframe>
+                    </section>
+                `;
+            }
+            document.body.appendChild(overlay);
+            return false;
+        }
+
+        async function syncThemeFromSettings() {
+            const opsTheme = localStorage.getItem("lippi-ops-theme");
+            const pulseThemeMap = {
+                clear: "clear", cloud: "cloud", blue: "blue", green: "green", warm: "warm", dark: "dark",
+                paper: "warm", ocean: "blue", graphite: "dark", premium: "dark", light: "clear"
+            };
+            if (opsTheme) {
+                applyTheme(pulseThemeMap[opsTheme] || "clear");
+                return;
+            }
+            try {
+                const response = await fetch("/api/core/settings", { headers: { "Accept": "application/json" } });
+                if (response.ok) {
+                    const coreData = await response.json();
+                    if (coreData && coreData.settings && coreData.settings.ui_theme) {
+                        applyTheme(coreData.settings.ui_theme);
+                        return;
+                    }
+                }
+            } catch (error) {
+                // Standalone Pulse deployments do not expose the Lippi Ops core settings endpoint.
+            }
+            const data = await apiCall("/api/settings");
+            if (data && data.settings && data.settings.ui_theme) applyTheme(data.settings.ui_theme);
+            else applyTheme("clear");
+        }
+
+        function updateClock() {
+            const el = document.getElementById("clock");
+            if (!el) return;
+            el.textContent = new Intl.DateTimeFormat("zh-CN", {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: false
+            }).format(new Date()).replaceAll("/", "-");
+        }
+
+        async function updateAlertBadge() {
+            const data = await apiCall("/api/dashboard/stats");
+            if (!data) return;
+            const count = data.stats?.active_alerts || 0;
+            const badge = document.getElementById("alert-count-badge");
+            if (!badge) return;
+            badge.style.display = count > 0 ? "" : "none";
+            badge.textContent = count;
+        }
+
+        updateClock();
+        setInterval(updateClock, 1000);
+        syncThemeFromSettings();
+        updateAlertBadge();
+        setInterval(updateAlertBadge, 30000);
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") closePulsePlatformPanel();
+        });
+        window.addEventListener("message", (event) => {
+            if (event.data && event.data.type === "lippi-ops-theme-change") applyTheme(event.data.theme);
+        });
+    </script>
+
+    {% block scripts %}{% endblock %}
+    <script>
+        function enhanceSearchInputs() {
+            document.querySelectorAll('input[id$="Search"], input[placeholder*="搜索"], #search-input, #keyword').forEach((input) => {
+                if (input.dataset.clearableSearch === "1") return;
+                input.dataset.clearableSearch = "1";
+                const wrapper = document.createElement("span");
+                wrapper.className = "search-clear-wrap";
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "search-clear-btn hidden";
+                button.setAttribute("aria-label", "清空搜索");
+                button.title = "清空搜索";
+                button.textContent = "×";
+                input.parentNode.insertBefore(wrapper, input);
+                wrapper.appendChild(input);
+                wrapper.appendChild(button);
+
+                const update = () => button.classList.toggle("hidden", !input.value);
+                input.addEventListener("input", update);
+                button.addEventListener("click", () => {
+                    if (input.value) {
+                        input.value = "";
+                        input.dispatchEvent(new Event("input", { bubbles: true }));
+                        input.dispatchEvent(new Event("change", { bubbles: true }));
+                        if (input.id === "keyword" && typeof loadEvents === "function") loadEvents();
+                    }
+                    input.focus();
+                    update();
+                });
+                update();
+            });
+        }
+
+        function enhanceListCollapse() {
+            document.querySelectorAll(".panel-body").forEach((panel, index) => {
+                if (panel.querySelector(":scope > .list-top-controls, :scope > .pulse-list-top-controls")) return;
+                const table = panel.querySelector(":scope > .data-table");
+                if (!table) return;
+                const controls = document.createElement("div");
+                controls.className = "pulse-list-top-controls";
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "btn btn-outline btn-sm";
+                button.textContent = "折叠清单";
+                controls.appendChild(button);
+                panel.insertBefore(controls, table);
+                const target = table;
+                button.addEventListener("click", () => {
+                    const collapsed = target.classList.toggle("pulse-list-collapsed");
+                    button.textContent = collapsed ? "展开清单" : "折叠清单";
+                });
+            });
+        }
+
+        enhanceSearchInputs();
+        enhanceListCollapse();
+    </script>
+</body>
+</html>

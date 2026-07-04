@@ -1,0 +1,44 @@
+# Runtime data and local state
+data/
+.tools/
+.superpowers/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Databases, logs, backups, and generated artifacts
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.bak
+*.tmp
+*.tar
+*.tar.gz
+*.zip
+dist/
+dist old/
+restore_backups/
+agent_handoff*/
+
+# Local environments and secrets
+.env
+.env.*
+!.env.example
+venv/
+.venv/
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+
+# Optional release-only offline wheels
+deploy/offline_packages/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

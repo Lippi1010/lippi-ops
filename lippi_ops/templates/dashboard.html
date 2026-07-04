@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="clear">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lippi Ops 工作台</title>
+  <link rel="stylesheet" href="/ops-assets/css/ops.css?v={{ version }}">
+  <style>
+    :root{--platform-font:"Segoe UI","Microsoft YaHei","PingFang SC",Arial,sans-serif;--header-title-size:34px;--header-kicker-size:12px;--header-subtitle-size:13px;--header-gap:7px;--header-min-height:116px;--header-padding:28px}
+    :root,html[data-theme="clear"]{color-scheme:light;--app-bg:#f4f7fb;--sidebar:#ffffff;--sidebar-2:#f8fafc;--surface:#ffffff;--surface-2:#f7fbff;--line:#d9e3ee;--text:#142033;--muted:#64748b;--primary:#1769c2;--accent:#128071;--success:#15803d;--danger:#b42318;--warning:#b7791f;--shadow:0 18px 48px rgba(24,35,52,.10)}
+    html[data-theme="cloud"]{color-scheme:light;--app-bg:#eef3f8;--sidebar:#fbfcfe;--sidebar-2:#f3f6fa;--surface:#ffffff;--surface-2:#f3f7fb;--line:#d4deea;--text:#162033;--muted:#63738a;--primary:#3b647f;--accent:#50758f;--success:#2f855a;--shadow:0 16px 42px rgba(31,45,61,.09)}
+    html[data-theme="blue"]{color-scheme:light;--app-bg:#eef5ff;--sidebar:#ffffff;--sidebar-2:#f2f7ff;--surface:#ffffff;--surface-2:#f1f7ff;--line:#cfe0f4;--text:#102033;--muted:#5c708a;--primary:#1d4ed8;--accent:#0f6fae;--success:#12805c;--shadow:0 18px 48px rgba(37,99,235,.12)}
+    html[data-theme="green"]{color-scheme:light;--app-bg:#eff8f3;--sidebar:#ffffff;--sidebar-2:#f2fbf6;--surface:#ffffff;--surface-2:#f1fbf5;--line:#cfe5d8;--text:#10251d;--muted:#5f7569;--primary:#14735b;--accent:#19906f;--success:#15803d;--shadow:0 18px 48px rgba(20,115,91,.12)}
+    html[data-theme="warm"]{color-scheme:light;--app-bg:#f8f3ec;--sidebar:#fffdf8;--sidebar-2:#fbf6ee;--surface:#fffdf8;--surface-2:#faf2e8;--line:#eadbc8;--text:#2a2118;--muted:#7b6958;--primary:#a0522d;--accent:#b7791f;--success:#2f855a;--shadow:0 18px 48px rgba(120,80,45,.10)}
+    html[data-theme="dark"]{color-scheme:dark;--app-bg:#0b1220;--sidebar:#101827;--sidebar-2:#111c2e;--surface:#141f31;--surface-2:#1a2940;--line:#26384e;--text:#eef6ff;--muted:#9fb0c6;--primary:#63a7ff;--accent:#26c6b8;--success:#3ddc97;--danger:#ff6b6b;--warning:#f7b955;--shadow:0 22px 70px rgba(0,0,0,.34)}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:var(--platform-font);background:radial-gradient(circle at 78% 8%,rgba(23,105,194,.06),transparent 28%),var(--app-bg);color:var(--text)}a{color:inherit;text-decoration:none}button,input,select{font:inherit}button{cursor:pointer}input,select{min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:8px 10px;outline-color:var(--primary)}
+    .platform-layout{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh}.platform-sidebar{min-height:100vh;padding:20px 14px;display:flex;flex-direction:column;background:linear-gradient(180deg,#fff 0%,var(--sidebar) 100%);border-right:1px solid var(--line);box-shadow:10px 0 34px rgba(15,23,42,.05);z-index:10}.platform-brand{display:grid;justify-items:center;gap:10px;padding:10px 8px 22px;border-bottom:1px solid var(--line);font-size:20px;font-weight:900}.brand-logo{width:104px;height:104px;border-radius:24px;overflow:hidden;display:block;object-fit:cover;border:1px solid rgba(23,105,194,.16);box-shadow:0 18px 40px rgba(23,105,194,.16);background:#07182e}
+    .platform-nav{display:grid;gap:8px;padding:16px 0;align-content:start;grid-auto-rows:min-content}.platform-nav a{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 14px;border-radius:10px;color:var(--muted);font-size:14px;font-weight:800}.platform-nav a.active,.platform-nav a:hover{color:var(--primary);background:linear-gradient(90deg,rgba(23,105,194,.10),rgba(18,128,113,.06));box-shadow:inset 3px 0 0 var(--primary)}.nav-dot{width:8px;height:8px;border-radius:99px;background:currentColor;opacity:.72}.platform-footer{margin-top:auto;display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}.platform-user{display:grid;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 10px 24px rgba(15,23,42,.04)}.platform-user strong{font-size:13px}.platform-user span{font-size:12px;color:var(--muted)}.sidebar-action{width:100%;min-height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font-size:14px;font-weight:800}.sidebar-action.primary{border-color:transparent;background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff}
+    .platform-layout .main-content{margin-left:0}.ops-main{min-width:0;padding:0;display:flex;flex-direction:column}.ops-topbar,.module-topbar{min-height:116px;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0;padding:30px 40px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.62))}.page-heading{display:grid;gap:var(--header-gap)}.module-kicker,.eyebrow{margin:0;color:var(--accent);font-size:var(--header-kicker-size);font-weight:900;text-transform:uppercase;letter-spacing:0}.page-title,.ops-topbar h1{margin:0;font-size:var(--header-title-size);font-weight:900;line-height:1.14;letter-spacing:0}.page-subtitle{margin:0;max-width:780px;color:var(--muted);font-size:var(--header-subtitle-size);line-height:1.55;font-weight:600}.ops-topbar time{color:var(--muted);padding:11px 16px;border:1px solid var(--line);border-radius:999px;background:var(--surface);box-shadow:0 10px 28px rgba(15,23,42,.06);font-size:13px;font-weight:500;line-height:1}.module-tabs{display:flex;align-items:center;gap:8px;min-height:56px;padding:10px 28px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:45;overflow-x:auto}.module-tabs .nav-item{min-height:36px;display:flex;align-items:center;padding:0 13px;white-space:nowrap;border:1px solid transparent;border-radius:9px;color:var(--muted);font-weight:800}.module-tabs .nav-item.active,.module-tabs .nav-item:hover{background:var(--sidebar-2);border-color:var(--line);color:var(--primary)}.module-shell{padding-top:24px}.page-content{flex:1;padding:24px 40px}.module-status{color:var(--muted);font-size:12px;text-transform:uppercase}
+    .ops-home-dashboard{max-width:1500px}.module-grid{display:grid;grid-template-columns:repeat(2,minmax(280px,1fr));gap:20px}.module-card{min-height:230px;position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:34px 36px 30px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,#fff 0%,#fff 48%,#f8fbff 100%);overflow:hidden;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}.module-card:hover{transform:translateY(-2px);border-color:var(--primary);box-shadow:var(--shadow)}.module-card::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:var(--primary)}.module-card.teal::before{background:var(--accent)}.module-card.green::before{background:var(--success)}.module-card.amber::before{background:var(--warning)}.module-card .circuit-board{position:absolute;right:-28px;bottom:-20px;width:54%;height:76%;opacity:.48;background:linear-gradient(135deg,transparent 0 47%,rgba(23,105,194,.14) 48% 49%,transparent 50%),linear-gradient(45deg,transparent 0 64%,rgba(23,105,194,.12) 65% 66%,transparent 67%);background-size:76px 76px,92px 92px}.module-card-icon{position:relative;z-index:1;width:76px;height:76px;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--primary),#0b5be7);box-shadow:0 18px 38px rgba(23,105,194,.22)}.module-card-symbol{width:42px;height:42px;display:block}.module-card.teal .module-card-icon{background:linear-gradient(135deg,#13b8a6,#128071);box-shadow:0 18px 38px rgba(18,128,113,.22)}.module-card.green .module-card-icon{background:linear-gradient(135deg,#15803d,#128071);box-shadow:0 18px 38px rgba(21,128,61,.18)}.module-card.amber .module-card-icon{background:linear-gradient(135deg,#b7791f,#1769c2);box-shadow:0 18px 38px rgba(183,121,31,.18)}.module-card h2{position:relative;z-index:1;margin:22px 0 8px;font-size:26px}.module-card-summary{position:relative;z-index:1;margin:0 0 28px;padding:7px 11px;border:1px solid rgba(23,105,194,.16);border-radius:999px;background:rgba(255,255,255,.72);color:var(--muted);font-size:13px;font-weight:900}.module-card-entry{position:relative;z-index:1;margin-top:auto;display:inline-flex;align-items:center;gap:14px;color:var(--primary);font-weight:900}.module-card-entry::before{content:"→";flex:0 0 auto;width:46px;height:46px;display:grid;place-items:center;border-radius:99px;border:1px solid var(--line);background:#fff;box-shadow:0 12px 24px rgba(15,23,42,.08);font-size:24px}.module-status{position:absolute;top:34px;right:30px;padding:6px 14px;border-radius:999px;color:var(--success);background:rgba(34,197,94,.12);font-weight:900}.module-status::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:99px;background:currentColor}.ops-panel-embed{display:block;min-height:100vh;background:var(--surface)}.ops-panel-embed>.platform-sidebar,.ops-panel-embed>.ops-main{display:none}.ops-panel-embed .drawer-backdrop{display:none!important}.ops-panel-embed .ops-drawer{display:none;position:fixed;inset:0;width:100vw;height:100vh;padding:24px;border:0;box-shadow:none;transform:none}.ops-panel-embed .ops-drawer.active{display:flex}.ops-panel-embed .modal-overlay{position:fixed;background:var(--surface)}.ops-panel-embed .modal-card{box-shadow:none}
+    .drawer-backdrop{position:fixed;inset:0;display:none;background:rgba(15,23,42,.28);z-index:900}.drawer-backdrop.active{display:block}.ops-drawer{position:fixed;top:0;right:0;width:min(760px,100vw);height:100vh;overflow:auto;display:flex;flex-direction:column;gap:18px;padding:24px;background:var(--surface);border-left:1px solid var(--line);box-shadow:-24px 0 80px rgba(15,23,42,.18);transform:translateX(105%);transition:transform .18s ease;z-index:901}.ops-drawer.active{transform:translateX(0)}.drawer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.drawer-head h2{margin:0;font-size:22px}.drawer-head p{margin:5px 0 0;color:var(--muted)}.icon-button{min-width:38px;min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--sidebar-2);color:var(--text)}.settings-section{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--sidebar-2)}.settings-section h3{margin:0;font-size:16px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:12px}.form-grid label,.field{display:grid;gap:6px;color:var(--muted);font-size:12px}.form-grid input,.form-grid select,.field input,.field select{width:100%}.switch-field{display:flex;align-items:center;gap:8px;color:var(--text);font-size:14px}.switch-field input{min-height:auto;width:auto}.action-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.btn{min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-weight:800;padding:0 14px}.btn.primary{border-color:transparent;color:#fff;background:linear-gradient(135deg,var(--primary),var(--accent))}.btn.danger{border-color:transparent;color:#fff;background:var(--danger)}.hint{color:var(--muted);font-size:12px;line-height:1.5}
+    .theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.theme-card{min-height:100px;display:grid;align-content:start;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);text-align:left}.theme-card.active{border-color:var(--primary);box-shadow:0 0 0 3px rgba(23,105,194,.14)}.theme-preview{height:34px;border-radius:8px;border:1px solid rgba(0,0,0,.08)}.preview-clear{background:linear-gradient(135deg,#fff,#edf4fb)}.preview-cloud{background:linear-gradient(135deg,#fbfcfe,#e7edf4)}.preview-blue{background:linear-gradient(135deg,#f2f7ff,#1d4ed8)}.preview-green{background:linear-gradient(135deg,#f2fbf6,#19906f)}.preview-warm{background:linear-gradient(135deg,#fffdf8,#d69e2e)}.preview-dark{background:linear-gradient(135deg,#0b1220,#26384e)}.theme-card strong{font-size:14px}.theme-card span{font-size:12px;color:var(--muted);line-height:1.35}
+    .data-table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}.data-table th,.data-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;vertical-align:top}.data-table th{color:var(--muted);background:var(--sidebar-2)}.data-table tr:last-child td{border-bottom:0}.table-actions{display:flex;gap:8px;align-items:center}.table-actions input,.table-actions select{min-width:110px}.backup-list{display:grid;gap:8px}.backup-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.audit-filters{display:grid;grid-template-columns:160px minmax(180px,1fr) auto;gap:10px;align-items:end}.modal-overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.42);z-index:1000}.modal-overlay.active{display:flex}.modal-card{width:min(420px,100%);padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.modal-head h2{margin:0}.modal-close{border:1px solid var(--line);border-radius:9px;background:var(--sidebar-2);color:var(--text);padding:7px 11px}.about-lines{display:grid;gap:12px}.about-lines p{margin:0;display:flex;justify-content:space-between;gap:18px;color:var(--muted)}.about-lines strong{color:var(--text)}
+    .toast-host{position:fixed;right:18px;top:18px;z-index:1100;display:grid;gap:10px;width:min(360px,calc(100vw - 36px))}.toast{padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--success);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}.toast.error{border-left-color:var(--danger)}.toast.warn{border-left-color:var(--warning)}.backup-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}.backup-toolbar label{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--text)}.backup-toolbar input{min-height:auto}.backup-selected{color:var(--muted);font-size:12px;font-weight:800}.backup-item{grid-template-columns:auto minmax(0,1fr) auto auto auto}.backup-check{width:18px;height:18px;min-height:auto;accent-color:var(--primary)}
+    @media(max-width:980px){.platform-layout{grid-template-columns:1fr}.platform-sidebar{min-height:auto}.platform-nav{grid-template-columns:repeat(3,minmax(0,1fr))}.platform-footer{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}.module-tabs{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.module-grid,.theme-grid{grid-template-columns:1fr 1fr}.ops-topbar{flex-direction:column;align-items:flex-start}}@media(max-width:680px){.ops-topbar,.page-content{padding:18px}.module-grid,.theme-grid,.platform-nav,.platform-footer,.form-grid,.module-tabs{grid-template-columns:1fr}.ops-drawer{width:100vw}.backup-item{grid-template-columns:1fr}}
+    body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}.platform-layout{grid-template-columns:232px minmax(0,1fr);align-items:start}.platform-sidebar{position:sticky;top:0;align-self:start;height:100vh;min-height:0;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.98),var(--sidebar) 100%)}.platform-nav{flex:1;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:min-content}.platform-nav a,.sidebar-action,.module-tabs .nav-item,.btn{transition:background .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease}.platform-nav a:hover,.sidebar-action:hover,.btn:hover{transform:translateY(-1px)}.ops-main{min-height:100vh}.data-table th{color:var(--text);background:linear-gradient(180deg,var(--surface-2),var(--sidebar-2))}@media(max-width:980px){.platform-layout{grid-template-columns:1fr}.platform-sidebar{position:static;height:auto;min-height:auto;overflow:visible}.platform-nav{flex:none;overflow:visible}}
+  </style>
+  <link rel="stylesheet" href="/ops-assets/css/platform-unified.css?v={{ version }}">
+</head>
+<body class="platform-layout" data-platform-shell>
+  <aside class="platform-sidebar">
+    <a class="platform-brand" href="/">
+      <img class="brand-logo ops-logo-mark" src="/ops-assets/img/lippi-ops-logo.png?v={{ version }}" alt="Lippi Ops">
+      <span>Lippi Ops</span>
+    </a>
+    <nav class="platform-nav" aria-label="平台导航">
+      <a class="active" href="/"><span class="nav-dot"></span>总览</a>
+      {% for module in modules %}
+      {% if module.key == "pulse" %}
+      <a href="/pulse/"><span class="nav-dot"></span>{{ module.name }}</a>
+      {% elif module.key == "vcheck" %}
+      <a href="/vcheck/"><span class="nav-dot"></span>{{ module.name }}</a>
+      {% elif module.key == "iam" %}
+      <a href="/iam/"><span class="nav-dot"></span>{{ module.name }}</a>
+      {% else %}
+      <a href="{{ module.path }}"><span class="nav-dot"></span>{{ module.name }}</a>
+      {% endif %}
+      {% endfor %}
+    </nav>
+    <div class="platform-footer">
+      <div class="platform-user">
+        <strong data-platform-user>{{ user.username }}</strong>
+        <span data-platform-role>{{ display_role }}</span>
+      </div>
+      {% if is_ops_admin %}
+      <button id="usersOpsBtn" class="sidebar-action" type="button" data-ops-action="users">用户管理</button>
+      <a class="sidebar-action" href="/audit" data-ops-action="audit">审计日志</a>
+      <button id="settingsOpsBtn" class="sidebar-action" type="button" data-ops-action="settings">系统设置</button>
+      {% endif %}
+      <button id="aboutOpsBtn" class="sidebar-action" type="button" data-ops-action="about">关于</button>
+      <button id="logoutBtn" class="sidebar-action primary" type="button" data-ops-action="logout">退出登录</button>
+    </div>
+  </aside>
+
+  <main class="main-content module-workspace ops-main">
+    <header class="top-bar module-topbar ops-topbar" data-platform-page-header>
+      <div class="page-heading">
+        <p class="module-kicker" data-platform-kicker>Lippi Ops {{ version }}</p>
+        <h1 class="page-title" data-platform-title>运维模块中心</h1>
+      </div>
+      <time id="systemClock" data-platform-clock>--</time>
+    </header>
+
+    <div class="page-content module-shell ops-home-shell">
+    <div class="ops-home-dashboard">
+    <section class="module-grid" aria-label="Lippi Ops modules">
+      {% for module in modules %}
+      <a class="module-card {{ module.accent }}" href="{{ module.path }}">
+        <span class="circuit-board" aria-hidden="true"></span>
+        <span class="module-status">{{ module.status }}</span>
+        {% if module.key == "pulse" %}
+        <span class="module-card-icon" aria-hidden="true">
+          <svg class="module-card-symbol" viewBox="0 0 48 48" fill="none">
+            <path d="M6 25h9l5-12 8 24 5-12h9" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        {% elif module.key == "vcheck" %}
+        <span class="module-card-icon" aria-hidden="true">
+          <svg class="module-card-symbol" viewBox="0 0 48 48" fill="none">
+            <path d="M24 5 39 11v11c0 10-6.4 17.6-15 21-8.6-3.4-15-11-15-21V11l15-6Z" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round"/>
+            <path d="m17 24 5 5 10-11" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        {% elif module.key == "iam" %}
+        <span class="module-card-icon" aria-hidden="true">
+          <svg class="module-card-symbol" viewBox="0 0 48 48" fill="none">
+            <path d="M14 22v-6c0-5.5 4.5-10 10-10s10 4.5 10 10v6" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
+            <path d="M11 22h26v20H11V22Z" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round"/>
+            <path d="M24 30v5" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
+          </svg>
+        </span>
+        {% else %}
+        <span class="module-card-icon" aria-hidden="true">
+          <svg class="module-card-symbol" viewBox="0 0 48 48" fill="none">
+            <path d="M10 14h28M10 24h28M10 34h28" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        {% endif %}
+        <h2>{{ module.name }}</h2>
+        <p class="module-card-summary">{{ module.summary }}</p>
+        <span class="module-card-entry">进入模块</span>
+      </a>
+      {% endfor %}
+    </section>
+    </div>
+    </div>
+  </main>
+
+  <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+  <aside id="settingsOpsDrawer" class="ops-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <h2>系统设置</h2>
+      </div>
+      <button id="settingsOpsClose" class="icon-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <section class="settings-section">
+      <h3>页面风格</h3>
+      <div class="theme-grid" role="group" aria-label="页面风格">
+        <button class="theme-card" data-theme-choice="clear" type="button"><i class="theme-preview preview-clear"></i><strong>清爽白</strong></button>
+        <button class="theme-card" data-theme-choice="cloud" type="button"><i class="theme-preview preview-cloud"></i><strong>云灰</strong></button>
+        <button class="theme-card" data-theme-choice="blue" type="button"><i class="theme-preview preview-blue"></i><strong>企业蓝</strong></button>
+        <button class="theme-card" data-theme-choice="green" type="button"><i class="theme-preview preview-green"></i><strong>运维绿</strong></button>
+        <button class="theme-card" data-theme-choice="warm" type="button"><i class="theme-preview preview-warm"></i><strong>暖白</strong></button>
+        <button class="theme-card" data-theme-choice="dark" type="button"><i class="theme-preview preview-dark"></i><strong>深色</strong></button>
+      </div>
+    </section>
+
+    <section id="dataProtectionOpsSection" class="settings-section">
+      <h3>数据保护</h3>
+      <p class="hint">本机 tar.gz 备份包是主备份；SMB 只是把本机备份包额外同步到共享目录。</p>
+      <div class="form-grid">
+        <label>本地备份保留天数<input id="backup-retention-days" type="number" min="1" max="3650" value="{{ backup_retention_days }}"></label>
+        <label>定时备份时间<input id="smb-schedule" type="time" value="03:15"></label>
+        <label class="switch-field"><input id="smb-enabled" type="checkbox"> 启用 SMB 备份同步</label>
+        <label>SMB 主机<input id="smb-host" placeholder="192.168.1.10"></label>
+        <label>SMB 共享名<input id="smb-share" placeholder="backup"></label>
+        <label>SMB 目录<input id="smb-path" placeholder="lippi-ops"></label>
+        <label>SMB 用户名<input id="smb-username" autocomplete="off"></label>
+        <label>SMB 密码<input id="smb-password" type="password" autocomplete="new-password" placeholder="留空则保留原密码"></label>
+      </div>
+      <div class="action-row">
+        <button id="savePlatformSettingsBtn" class="btn primary" type="button">保存设置</button>
+        <button id="createOpsBackupBtn" class="btn" type="button">创建本机备份包</button>
+        <button id="refreshOpsBackupsBtn" class="btn" type="button">刷新本机备份包</button>
+      </div>
+      <div class="hint" id="opsBackupDirHint">本机备份目录：/var/backups/lippi-ops</div>
+      <div class="backup-toolbar" id="backupBulkToolbar" style="display:none;">
+        <label><input id="backupSelectAll" type="checkbox"> <span>&#x5168;&#x9009;</span></label>
+        <span class="backup-selected" id="backupSelectedCount">&#x5DF2;&#x9009; 0 &#x4E2A;&#x5907;&#x4EFD;</span>
+        <button id="deleteSelectedBackupsBtn" class="btn danger" type="button" disabled>&#x5220;&#x9664;&#x6240;&#x9009;</button>
+      </div>
+      <div id="opsBackupList" class="backup-list"></div>
+      <div class="form-grid">
+        <label>导入到本机备份库<input id="opsImportFile" type="file" accept=".tar.gz,.tgz,.gz"></label>
+        <div class="field"><span>&nbsp;</span><button id="importOpsBackupBtn" class="btn" type="button">导入备份包</button></div>
+        <label>上传并恢复数据库<input id="opsRestoreFile" type="file" accept=".tar.gz,.tgz,.gz"></label>
+        <div class="field"><span>&nbsp;</span><button id="restoreOpsBackupBtn" class="btn danger" type="button">恢复数据库</button></div>
+      </div>
+    </section>
+  </aside>
+
+  <aside id="usersOpsDrawer" class="ops-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <h2>用户管理</h2>
+      </div>
+      <button id="usersOpsClose" class="icon-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <section class="settings-section">
+      <h3>新建用户</h3>
+      <div class="form-grid">
+        <label>账号<input id="new-user-name" autocomplete="off"></label>
+        <label>初始密码<input id="new-user-password" type="password" autocomplete="new-password"></label>
+        <label>权限<select id="new-user-role"><option value="readonly">只读</option><option value="admin">管理员</option></select></label>
+        <div class="field"><span>&nbsp;</span><button id="createUserBtn" class="btn primary" type="button">新建用户</button></div>
+      </div>
+    </section>
+    <section class="settings-section">
+      <h3>用户列表</h3>
+      <table class="data-table">
+        <thead><tr><th>账号</th><th>权限</th><th>状态</th><th>最后登录</th><th>操作</th></tr></thead>
+        <tbody id="opsUsersRows"></tbody>
+      </table>
+    </section>
+  </aside>
+
+  <div id="aboutOpsModal" class="modal-overlay" aria-hidden="true">
+    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="aboutOpsTitle">
+      <div class="modal-head">
+        <h2 id="aboutOpsTitle">关于</h2>
+        <button id="aboutOpsClose" class="modal-close" type="button">关闭</button>
+      </div>
+      <div class="about-lines">
+        <p><span>产品：</span><strong>Lippi Ops</strong></p>
+        <p><span>版本：</span><strong>{{ version }}</strong></p>
+        <p><span>支持联系：</span><strong>Lippi</strong></p>
+      </div>
+    </section>
+  </div>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const clock = $("systemClock");
+    const drawerBackdrop = $("drawerBackdrop");
+    const settingsDrawer = $("settingsOpsDrawer");
+    const usersDrawer = $("usersOpsDrawer");
+    const aboutModal = $("aboutOpsModal");
+    const isOpsAdmin = {{ "true" if is_ops_admin else "false" }};
+    const embeddedPanel = new URLSearchParams(location.search).get("ops_panel") || "";
+    const opsThemeMap = { clear: "clear", cloud: "cloud", blue: "blue", green: "green", warm: "warm", dark: "dark" };
+    const pulseThemeMap = { clear: "clear", cloud: "cloud", blue: "blue", green: "green", warm: "warm", dark: "dark" };
+    let currentTheme = "clear";
+    let themeChangeSeq = 0;
+
+    function normalizeTheme(theme) {
+      const legacy = { paper: "warm", ocean: "blue", graphite: "dark", premium: "dark", light: "clear" };
+      return opsThemeMap[theme] ? theme : (legacy[theme] || "clear");
+    }
+
+    function applyOpsTheme(theme) {
+      const next = normalizeTheme(theme);
+      currentTheme = next;
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem("lippi-ops-theme", next);
+      localStorage.setItem("lippiTheme", opsThemeMap[next]);
+      localStorage.setItem("lippipulse-theme", pulseThemeMap[next]);
+      if (embeddedPanel) document.body.classList.add("ops-panel-embed");
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "lippi-ops-theme-change", theme: next }, "*");
+      }
+      document.querySelectorAll("[data-theme-choice]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.themeChoice === next);
+      });
+      return next;
+    }
+
+    function selectPlatformTheme(theme) {
+      const next = applyOpsTheme(theme);
+      const seq = ++themeChangeSeq;
+      savePlatformTheme(next, seq);
+    }
+
+    async function savePlatformTheme(theme, seq) {
+      const next = normalizeTheme(theme);
+      const data = await apiJson("/api/core/settings", {
+        method: "POST",
+        body: JSON.stringify({ ui_theme: next })
+      });
+      if (data && seq === themeChangeSeq) {
+        applyOpsTheme((data.settings && data.settings.ui_theme) || next);
+      }
+    }
+
+    function notifyPanelClosed() {
+      if (embeddedPanel && window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "lippi-ops-panel-close" }, "*");
+      }
+    }
+
+    function openDrawer(drawer, hash) {
+      closeDrawers(false);
+      drawer.classList.add("active");
+      drawer.setAttribute("aria-hidden", "false");
+      drawerBackdrop.classList.add("active");
+      drawerBackdrop.setAttribute("aria-hidden", "false");
+      if (hash && location.hash !== hash) history.replaceState(null, "", hash);
+    }
+
+    function closeDrawers(clearHash = true) {
+      [settingsDrawer, usersDrawer].forEach((drawer) => {
+        drawer.classList.remove("active");
+        drawer.setAttribute("aria-hidden", "true");
+      });
+      drawerBackdrop.classList.remove("active");
+      drawerBackdrop.setAttribute("aria-hidden", "true");
+      if (clearHash && ["#settings", "#users"].includes(location.hash)) history.replaceState(null, "", location.pathname);
+      if (clearHash) notifyPanelClosed();
+    }
+
+    function openAbout() {
+      aboutModal.classList.add("active");
+      aboutModal.setAttribute("aria-hidden", "false");
+      if (location.hash !== "#about") history.replaceState(null, "", "#about");
+    }
+
+    function closeAbout() {
+      aboutModal.classList.remove("active");
+      aboutModal.setAttribute("aria-hidden", "true");
+      if (location.hash === "#about") history.replaceState(null, "", location.pathname);
+      notifyPanelClosed();
+    }
+
+    async function apiJson(path, options = {}) {
+      const headers = options.body instanceof FormData ? {} : { "Content-Type": "application/json" };
+      const response = await fetch(path, { ...options, headers: { ...headers, ...(options.headers || {}) } });
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json") ? await response.json() : {};
+      if (response.status === 401) {
+        window.location.href = "/login";
+        return null;
+      }
+      if (!response.ok) {
+        toast(data.error || `请求失败 ${response.status}`, "error");
+        return null;
+      }
+      return data;
+    }
+
+    async function loadPlatformSettings() {
+      const requestThemeSeq = themeChangeSeq;
+      const data = await apiJson("/api/core/settings");
+      if (!data || !data.settings) return;
+      const s = data.settings;
+      if (requestThemeSeq === themeChangeSeq) {
+        applyOpsTheme(s.ui_theme || localStorage.getItem("lippi-ops-theme") || "clear");
+      }
+      $("backup-retention-days").value = s.backup_retention_days || "30";
+      $("smb-schedule").value = s.smb_schedule || s.backup_schedule || "03:15";
+      $("smb-enabled").checked = s.smb_enabled === "true";
+      $("smb-host").value = s.smb_host || "";
+      $("smb-share").value = s.smb_share || "";
+      $("smb-path").value = s.smb_path || "";
+      $("smb-username").value = s.smb_username || "";
+      $("smb-password").value = s.smb_password || "";
+    }
+
+    async function savePlatformSettings() {
+      const payload = {
+        ui_theme: currentTheme,
+        backup_retention_days: $("backup-retention-days").value || "30",
+        backup_schedule: $("smb-schedule").value || "03:15",
+        smb_schedule: $("smb-schedule").value || "03:15",
+        smb_enabled: $("smb-enabled").checked ? "true" : "false",
+        smb_host: $("smb-host").value,
+        smb_share: $("smb-share").value,
+        smb_path: $("smb-path").value,
+        smb_username: $("smb-username").value,
+        smb_password: $("smb-password").value
+      };
+      const data = await apiJson("/api/core/settings", { method: "POST", body: JSON.stringify(payload) });
+      if (data) {
+        toast("系统设置已保存");
+        await loadPlatformSettings();
+      }
+    }
+
+    async function loadBackups() {
+      const list = $("opsBackupList");
+      const data = await apiJson("/api/core/backups");
+      if (!data) return;
+      $("opsBackupDirHint").textContent = `本机备份目录：${data.backup_dir || "/var/backups/lippi-ops"}`;
+      if (!data.backups.length) {
+        $("backupBulkToolbar").style.display = "none";
+        list.innerHTML = '<div class="hint">暂无本机 tar.gz 备份包</div>';
+        return;
+      }
+      $("backupBulkToolbar").style.display = "";
+      list.innerHTML = data.backups.map((item) => `
+        <div class="backup-item">
+          <input class="backup-check" type="checkbox" value="${esc(item.filename)}" aria-label="select backup ${esc(item.filename)}">
+          <div><strong>${esc(item.filename)}</strong><div class="hint">${Math.round(item.size / 1024)} KB · ${esc(item.integrity || "unknown")} · ${esc((item.included_databases || []).join(", ") || "-")}</div></div>
+          <a class="btn" href="${item.download_url}">下载</a>
+          <button class="btn danger" type="button" onclick="restoreExistingBackup('${encodeURIComponent(item.filename)}')">恢复</button>
+          <button class="btn danger" type="button" data-backup-delete="${esc(item.filename)}">删除</button>
+        </div>
+      `).join("");
+      updateBackupSelection();
+    }
+
+    async function createBackup() {
+      const data = await apiJson("/api/core/backups/create", { method: "POST", body: JSON.stringify({}) });
+      if (!data) return;
+      const smbMessage = data.smb && data.smb.enabled ? `，SMB: ${data.smb.message}` : "";
+      toast(`本机备份包已创建${smbMessage}`, data.smb && data.smb.enabled && !data.smb.copied ? "warn" : "ok");
+      await loadBackups();
+    }
+
+    async function restoreExistingBackup(filename) {
+      const decoded = decodeURIComponent(filename);
+      if (!confirm(`确定恢复备份 ${decoded} 吗？当前数据库会被覆盖，但不会覆盖 /etc/lippi-ops/lippi-ops.env。完整恢复系统配置请使用 root 执行 tools/restore.sh。`)) return;
+      const data = await apiJson("/api/core/backups/restore", { method: "POST", body: JSON.stringify({ filename: decoded }) });
+      if (data) toast("数据库已恢复，系统配置未覆盖，请按需重启服务让所有模块重新加载连接");
+    }
+
+    async function deleteOpsBackup(filename) {
+      if (!filename) return;
+      if (!confirm(`确定删除备份 ${filename} 吗？此操作不会影响当前数据库。`)) return;
+      const data = await apiJson(`/api/core/backups/${encodeURIComponent(filename)}`, { method: "DELETE" });
+      if (data) {
+        toast("备份已删除");
+        await loadBackups();
+      }
+    }
+
+    function selectedBackupNames() {
+      return Array.from(document.querySelectorAll(".backup-check:checked")).map((item) => item.value);
+    }
+
+    function updateBackupSelection() {
+      const checks = Array.from(document.querySelectorAll(".backup-check"));
+      const selected = checks.filter((item) => item.checked);
+      const all = $("backupSelectAll");
+      all.checked = checks.length > 0 && selected.length === checks.length;
+      all.indeterminate = selected.length > 0 && selected.length < checks.length;
+      $("backupSelectedCount").textContent = `\u5df2\u9009 ${selected.length} \u4e2a\u5907\u4efd`;
+      $("deleteSelectedBackupsBtn").disabled = selected.length === 0;
+    }
+
+    async function deleteSelectedBackups() {
+      const names = selectedBackupNames();
+      if (!names.length) return toast("\u8bf7\u5148\u9009\u62e9\u8981\u5220\u9664\u7684\u5907\u4efd", "warn");
+      if (!confirm(`\u786e\u5b9a\u5220\u9664 ${names.length} \u4e2a\u5907\u4efd\u5417\uff1f\u6b64\u64cd\u4f5c\u4e0d\u4f1a\u5f71\u54cd\u5f53\u524d\u6570\u636e\u5e93\u3002`)) return;
+      let deleted = 0;
+      for (const name of names) {
+        const data = await apiJson(`/api/core/backups/${encodeURIComponent(name)}`, { method: "DELETE" });
+        if (data) deleted += 1;
+      }
+      toast(`\u5df2\u5220\u9664 ${deleted} \u4e2a\u5907\u4efd`, deleted === names.length ? "ok" : "warn");
+      await loadBackups();
+    }
+
+    async function uploadRestoreBackup() {
+      const file = $("opsRestoreFile").files[0];
+      if (!file) return toast("请先选择备份文件", "warn");
+      if (!confirm(`确定上传并恢复 ${file.name} 吗？当前数据库会被覆盖，但不会覆盖 /etc/lippi-ops/lippi-ops.env。完整恢复系统配置请使用 root 执行 tools/restore.sh。`)) return;
+      const form = new FormData();
+      form.append("file", file);
+      const data = await apiJson("/api/core/backups/restore", { method: "POST", body: form });
+      if (data) {
+        $("opsRestoreFile").value = "";
+        toast("备份已导入并恢复数据库，系统配置未覆盖，请按需重启服务让所有模块重新加载连接");
+        await loadBackups();
+      }
+    }
+
+    async function importBackupPackage() {
+      const file = $("opsImportFile").files[0];
+      if (!file) return toast("请先选择 tar.gz 备份包", "warn");
+      const form = new FormData();
+      form.append("file", file);
+      const data = await apiJson("/api/core/backups/import", { method: "POST", body: form });
+      if (data) {
+        $("opsImportFile").value = "";
+        toast(`备份包已导入：${data.filename || file.name}`);
+        await loadBackups();
+      }
+    }
+
+    async function loadUsers() {
+      const data = await apiJson("/api/core/users");
+      if (!data) return;
+      $("opsUsersRows").innerHTML = data.users.map((row) => `
+        <tr>
+          <td><strong>${esc(row.username)}</strong></td>
+          <td>${row.protected ? "管理员" : `<select id="role-${row.id}"><option value="readonly" ${row.role === "readonly" ? "selected" : ""}>只读</option><option value="admin" ${row.role === "admin" ? "selected" : ""}>管理员</option></select>`}</td>
+          <td>${row.protected ? "启用" : `<select id="enabled-${row.id}"><option value="true" ${row.enabled ? "selected" : ""}>启用</option><option value="false" ${!row.enabled ? "selected" : ""}>停用</option></select>`}</td>
+          <td>${esc(row.last_login_at || "-")}</td>
+          <td class="table-actions">
+            <input id="pwd-${row.id}" type="password" placeholder="新密码">
+            <button class="btn" type="button" onclick="saveUser(${row.id}, ${row.protected ? "true" : "false"})">保存</button>
+            ${row.protected ? "" : `<button class="btn danger" type="button" onclick="deleteUser(${row.id})">删除</button>`}
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function createUser() {
+      const payload = {
+        username: $("new-user-name").value.trim(),
+        password: $("new-user-password").value,
+        role: $("new-user-role").value
+      };
+      const data = await apiJson("/api/core/users", { method: "POST", body: JSON.stringify(payload) });
+      if (!data) return;
+      $("new-user-name").value = "";
+      $("new-user-password").value = "";
+      toast("用户已创建");
+      await loadUsers();
+    }
+
+    async function saveUser(id, protectedUser) {
+      const payload = {};
+      const password = $(`pwd-${id}`).value;
+      if (password) payload.password = password;
+      if (!protectedUser) {
+        payload.role = $(`role-${id}`).value;
+        payload.enabled = $(`enabled-${id}`).value === "true";
+      }
+      if (!Object.keys(payload).length) return toast("没有需要保存的内容", "warn");
+      const data = await apiJson(`/api/core/users/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+      if (data) {
+        toast("用户已更新");
+        await loadUsers();
+      }
+    }
+
+    async function deleteUser(id) {
+      if (!confirm("确定删除这个用户吗？")) return;
+      const data = await apiJson(`/api/core/users/${id}`, { method: "DELETE" });
+      if (data) {
+        toast("用户已删除");
+        await loadUsers();
+      }
+    }
+
+    function renderClock() {
+      const now = new Date();
+      clock.textContent = new Intl.DateTimeFormat("zh-CN", {
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      }).format(now).replaceAll("/", "-");
+    }
+
+    function toast(message, type = "ok") {
+      const item = document.createElement("div");
+      item.className = `toast ${type}`;
+      item.textContent = message;
+      $("toastHost").appendChild(item);
+      setTimeout(() => item.remove(), 3600);
+    }
+
+    function esc(value) {
+      return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+    }
+
+    document.querySelectorAll("[data-theme-choice]").forEach((button) => {
+      button.addEventListener("click", () => selectPlatformTheme(button.dataset.themeChoice));
+    });
+    if ($("settingsOpsBtn")) $("settingsOpsBtn").addEventListener("click", () => openDrawer(settingsDrawer, "#settings"));
+    if ($("usersOpsBtn")) $("usersOpsBtn").addEventListener("click", async () => { openDrawer(usersDrawer, "#users"); await loadUsers(); });
+    $("settingsOpsClose").addEventListener("click", () => closeDrawers());
+    $("usersOpsClose").addEventListener("click", () => closeDrawers());
+    drawerBackdrop.addEventListener("click", () => closeDrawers());
+    $("savePlatformSettingsBtn").addEventListener("click", savePlatformSettings);
+    $("createOpsBackupBtn").addEventListener("click", createBackup);
+    $("refreshOpsBackupsBtn").addEventListener("click", loadBackups);
+    $("opsBackupList").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-backup-delete]");
+      if (button) deleteOpsBackup(button.dataset.backupDelete);
+    });
+    $("opsBackupList").addEventListener("change", (event) => {
+      if (event.target.classList.contains("backup-check")) updateBackupSelection();
+    });
+    $("backupSelectAll").addEventListener("change", (event) => {
+      document.querySelectorAll(".backup-check").forEach((item) => { item.checked = event.target.checked; });
+      updateBackupSelection();
+    });
+    $("deleteSelectedBackupsBtn").addEventListener("click", deleteSelectedBackups);
+    $("importOpsBackupBtn").addEventListener("click", importBackupPackage);
+    $("restoreOpsBackupBtn").addEventListener("click", uploadRestoreBackup);
+    $("createUserBtn").addEventListener("click", createUser);
+    $("aboutOpsBtn").addEventListener("click", openAbout);
+    $("aboutOpsClose").addEventListener("click", closeAbout);
+    aboutModal.addEventListener("click", (event) => { if (event.target === aboutModal) closeAbout(); });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeDrawers();
+        closeAbout();
+      }
+    });
+    $("logoutBtn").addEventListener("click", async () => {
+      await fetch("/api/core/logout", { method: "POST" });
+      window.location.href = "/login";
+    });
+
+    applyOpsTheme(localStorage.getItem("lippi-ops-theme") || "clear");
+    loadPlatformSettings();
+    if (isOpsAdmin) loadBackups();
+    if (location.hash === "#settings" && isOpsAdmin) openDrawer(settingsDrawer, "#settings");
+    if (location.hash === "#users" && isOpsAdmin) {
+      openDrawer(usersDrawer, "#users");
+      loadUsers();
+    }
+    if (location.hash === "#audit" && isOpsAdmin) window.location.href = "/audit";
+    if (location.hash === "#about") openAbout();
+    renderClock();
+    setInterval(renderClock, 1000);
+  </script>
+</body>
+</html>
+
+
+

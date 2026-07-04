@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+
+{% block title %}&#x4EEA;&#x8868;&#x76D8;{% endblock %}
+{% block page_title %}&#x4EEA;&#x8868;&#x76D8;{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .pulse-dashboard { display: grid; gap: 22px; }
+    .stats-grid { grid-template-columns: repeat(4, minmax(180px, 1fr)); gap: 18px; margin-bottom: 0; }
+    .stat-card {
+        min-height: 108px;
+        display: grid;
+        align-content: space-between;
+        gap: 16px;
+        padding: 22px 22px 20px;
+    }
+    .stat-card .stat-label {
+        color: var(--text-secondary);
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+    .stat-card .stat-value {
+        font-size: 34px;
+        font-weight: 900;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+    }
+    .dashboard-grid { display: grid; gap: 22px; }
+    .dashboard-grid.primary { grid-template-columns: minmax(380px, 1fr) minmax(560px, 2fr); }
+    .dashboard-grid.secondary { grid-template-columns: minmax(620px, 2fr) minmax(380px, 1fr); }
+    .panel { border-radius: 10px; box-shadow: 0 18px 46px rgba(15, 23, 42, .08); }
+    .panel-header { min-height: 58px; }
+    .panel-header h2 { font-size: 18px; font-weight: 900; letter-spacing: 0; }
+    .overview-panel { min-height: 318px; padding: 18px; }
+    .status-stack { display: grid; gap: 14px; }
+    .status-row { display: grid; gap: 7px; }
+    .status-row-head { display: flex; justify-content: space-between; gap: 12px; color: var(--text-secondary); font-weight: 900; }
+    .status-row-head strong { color: var(--text-primary); font-size: 18px; font-variant-numeric: tabular-nums; }
+    .meter {
+        height: 12px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(100, 116, 139, .12);
+        border: 1px solid var(--border-light);
+    }
+    .meter-fill { height: 100%; width: var(--value, 0%); min-width: 3px; border-radius: inherit; background: var(--bar-color, var(--accent-blue)); }
+    .trend-grid { display: grid; grid-template-columns: repeat(7, minmax(58px, 1fr)); gap: 12px; align-items: end; min-height: 224px; }
+    .trend-day {
+        min-height: 188px;
+        display: grid;
+        grid-template-rows: 1fr auto auto;
+        gap: 8px;
+        align-items: end;
+        padding: 12px 10px;
+        border: 1px solid var(--border-light);
+        border-radius: 10px;
+        background: linear-gradient(180deg, rgba(23, 105, 194, .04), transparent);
+    }
+    .trend-bar-wrap { height: 118px; display: flex; align-items: end; justify-content: center; }
+    .trend-bar {
+        width: 22px;
+        height: var(--height, 4%);
+        min-height: 4px;
+        border-radius: 999px 999px 4px 4px;
+        background: linear-gradient(180deg, var(--accent-blue), var(--accent-cyan));
+    }
+    .trend-count { color: var(--text-primary); font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; }
+    .trend-date { color: var(--text-muted); font-size: 12px; text-align: center; font-weight: 800; }
+    .latency-list { display: grid; gap: 15px; }
+    .latency-row { display: grid; gap: 7px; }
+    .latency-label { display: flex; justify-content: space-between; gap: 12px; color: var(--text-secondary); font-weight: 900; }
+    .latency-label strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+    .data-table th {
+        color: var(--text-primary);
+        font-size: 13px;
+        font-weight: 900;
+        background: rgba(23, 105, 194, .06);
+        letter-spacing: 0;
+        text-transform: none;
+    }
+    .data-table td { font-size: 13px; color: var(--text-secondary); }
+    .alert-device-name { color: var(--text-primary); font-weight: 900; }
+    .alert-device-ip { margin-top: 4px; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .empty-row { text-align: center; padding: 42px 16px !important; color: var(--text-muted) !important; }
+    .panel-note { color: var(--text-muted); font-size: 12px; font-weight: 800; }
+    @media (max-width: 1200px) {
+        .stats-grid, .dashboard-grid.primary, .dashboard-grid.secondary { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 760px) {
+        .stats-grid, .dashboard-grid.primary, .dashboard-grid.secondary, .trend-grid { grid-template-columns: 1fr; }
+        .trend-day { min-height: auto; grid-template-columns: minmax(74px, auto) 1fr auto; grid-template-rows: auto; align-items: center; }
+        .trend-bar-wrap { height: 12px; justify-content: stretch; }
+        .trend-bar { width: var(--height, 4%); height: 12px; border-radius: 999px; }
+        .trend-date { text-align: left; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pulse-dashboard">
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">&#x76D1;&#x63A7;&#x8BBE;&#x5907;</div>
+            <div class="stat-value" id="stat-total">-</div>
+        </div>
+        <div class="stat-card online">
+            <div class="stat-label">&#x5728;&#x7EBF;&#x8BBE;&#x5907;</div>
+            <div class="stat-value" id="stat-online">-</div>
+        </div>
+        <div class="stat-card offline">
+            <div class="stat-label">&#x79BB;&#x7EBF;&#x8BBE;&#x5907;</div>
+            <div class="stat-value" id="stat-offline">-</div>
+        </div>
+        <div class="stat-card critical">
+            <div class="stat-label">&#x672A;&#x89E3;&#x51B3;&#x544A;&#x8B66;</div>
+            <div class="stat-value" id="stat-alerts">-</div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid primary">
+        <div class="panel">
+            <div class="panel-header">
+                <h2>&#x72B6;&#x6001;&#x5206;&#x5E03;</h2>
+                <span class="panel-note" id="status-summary">-</span>
+            </div>
+            <div class="panel-body overview-panel">
+                <div class="status-stack" id="status-stack"></div>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-header">
+                <h2>7 &#x65E5;&#x544A;&#x8B66;&#x8D8B;&#x52BF;</h2>
+                <span class="panel-note" id="trend-summary">-</span>
+            </div>
+            <div class="panel-body overview-panel">
+                <div class="trend-grid" id="trend-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid secondary">
+        <div class="panel">
+            <div class="panel-header">
+                <h2>&#x6700;&#x8FD1;&#x544A;&#x8B66;</h2>
+                <a class="btn btn-outline btn-sm" href="{{ request.script_root or '' }}/alerts">&#x67E5;&#x770B;&#x5168;&#x90E8;</a>
+            </div>
+            <div class="panel-body">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>&#x65F6;&#x95F4;</th>
+                            <th>&#x8BBE;&#x5907;</th>
+                            <th>&#x7EA7;&#x522B;</th>
+                            <th>&#x5185;&#x5BB9;</th>
+                            <th>&#x72B6;&#x6001;</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alerts-tbody">
+                        <tr><td colspan="5" class="empty-row">&#x52A0;&#x8F7D;&#x4E2D;...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-header">
+                <h2>&#x7F51;&#x7EDC;&#x5EF6;&#x8FDF;&#x5206;&#x5E03;</h2>
+                <span class="panel-note" id="latency-summary">-</span>
+            </div>
+            <div class="panel-body overview-panel">
+                <div class="latency-list" id="latency-list"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let dashboardLoading = false;
+
+    const zh = {
+        online: "\u5728\u7ebf",
+        offline: "\u79bb\u7ebf",
+        warning: "\u544a\u8b66",
+        critical: "\u4e25\u91cd",
+        total: "\u603b\u6570",
+        noAlerts: "\u6682\u65e0\u544a\u8b66",
+        devices: "\u53f0",
+        alerts: "\u6761",
+        activeAlerts: "\u672a\u89e3\u51b3"
+    };
+
+    function pct(value, total) {
+        if (!total) return 0;
+        return Math.max(0, Math.min(100, Math.round((Number(value || 0) / total) * 100)));
+    }
+
+    function renderStatus(stats) {
+        const total = Number(stats.total || 0);
+        const rows = [
+            { key: "online", label: zh.online, value: stats.online || 0, color: "var(--status-online)" },
+            { key: "offline", label: zh.offline, value: stats.offline || 0, color: "var(--status-offline)" },
+            { key: "warning", label: zh.warning, value: stats.warning || 0, color: "var(--status-warning)" },
+            { key: "critical", label: zh.critical, value: stats.critical || 0, color: "var(--status-critical)" }
+        ];
+        document.getElementById("status-summary").textContent = `${zh.total} ${total} ${zh.devices}`;
+        document.getElementById("status-stack").innerHTML = rows.map((row) => `
+            <div class="status-row">
+                <div class="status-row-head"><span>${row.label}</span><strong>${row.value}</strong></div>
+                <div class="meter"><div class="meter-fill" style="--value:${pct(row.value, total)}%;--bar-color:${row.color};"></div></div>
+            </div>
+        `).join("");
+    }
+
+    function renderTrend(trend) {
+        const data = Array.isArray(trend) ? trend : [];
+        const maxCount = Math.max(1, ...data.map((item) => Number(item.count || 0)));
+        const total = data.reduce((sum, item) => sum + Number(item.count || 0), 0);
+        document.getElementById("trend-summary").textContent = `${total} ${zh.alerts}`;
+        document.getElementById("trend-grid").innerHTML = data.map((item) => {
+            const count = Number(item.count || 0);
+            const height = Math.max(4, Math.round((count / maxCount) * 100));
+            return `
+                <div class="trend-day">
+                    <div class="trend-bar-wrap"><div class="trend-bar" style="--height:${height}%;"></div></div>
+                    <div class="trend-count">${count}</div>
+                    <div class="trend-date">${escapeHtml(item.date || "-")}</div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    function renderLatency(latency) {
+        const entries = Object.entries(latency || {});
+        const maxCount = Math.max(1, ...entries.map(([, value]) => Number(value || 0)));
+        const total = entries.reduce((sum, [, value]) => sum + Number(value || 0), 0);
+        document.getElementById("latency-summary").textContent = `${total} ${zh.devices}`;
+        document.getElementById("latency-list").innerHTML = entries.map(([label, value]) => {
+            const count = Number(value || 0);
+            const width = Math.max(4, Math.round((count / maxCount) * 100));
+            return `
+                <div class="latency-row">
+                    <div class="latency-label"><span>${escapeHtml(label)}</span><strong>${count}</strong></div>
+                    <div class="meter"><div class="meter-fill" style="--value:${width}%;--bar-color:var(--accent-blue);"></div></div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    function renderRecentAlerts(alerts) {
+        const tbody = document.getElementById("alerts-tbody");
+        if (!alerts.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="empty-row">${zh.noAlerts}</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = alerts.map(alert => `
+            <tr>
+                <td>${escapeHtml(formatTime(alert.created_at))}</td>
+                <td>
+                    <div class="alert-device-name">${escapeHtml(alert.device_name || "-")}</div>
+                    <div class="alert-device-ip">${escapeHtml(alert.device_ip || "-")}</div>
+                </td>
+                <td>${severityBadge(alert.severity)}</td>
+                <td>${escapeHtml(alert.message || "-")}</td>
+                <td>${statusBadge(alert.status)}</td>
+            </tr>
+        `).join("");
+    }
+
+    async function loadDashboard() {
+        if (dashboardLoading) return;
+        dashboardLoading = true;
+        let data = null;
+        try {
+            data = await apiCall("/api/dashboard/stats");
+        } finally {
+            dashboardLoading = false;
+        }
+        if (!data) return;
+        const stats = data.stats || {};
+        document.getElementById("stat-total").textContent = stats.total ?? 0;
+        document.getElementById("stat-online").textContent = stats.online ?? 0;
+        document.getElementById("stat-offline").textContent = stats.offline ?? 0;
+        document.getElementById("stat-alerts").textContent = stats.active_alerts ?? 0;
+        renderStatus(stats);
+        renderTrend((data.charts && data.charts.trend) || []);
+        renderLatency((data.charts && data.charts.latency) || {});
+        renderRecentAlerts(data.recent_alerts || []);
+    }
+
+    document.addEventListener("DOMContentLoaded", loadDashboard);
+    setInterval(() => {
+        if (document.visibilityState === "visible") loadDashboard();
+    }, 15000);
+</script>
+{% endblock %}

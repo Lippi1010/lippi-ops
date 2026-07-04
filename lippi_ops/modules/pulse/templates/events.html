@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}审计日志{% endblock %}
+{% block page_title %}审计日志{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <select class="form-select" style="width:140px;" id="filter-level" onchange="loadEvents()">
+        <option value="">全部级别</option>
+        <option value="success">成功</option>
+        <option value="info">信息</option>
+        <option value="warning">警告</option>
+        <option value="error">错误</option>
+    </select>
+    <input type="text" class="form-input" style="width:220px;" id="keyword" placeholder="搜索日志内容" onkeydown="if(event.key==='Enter') loadEvents()">
+    <button class="btn btn-outline" onclick="loadEvents()">搜索</button>
+    <button class="btn btn-outline" onclick="deleteSelected()">批量删除</button>
+    <div style="margin-left:auto;">
+        <button class="btn btn-primary" onclick="loadEvents()">刷新</button>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header"><h2>日志列表</h2></div>
+    <div class="panel-body table-scroll-region">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width:40px;"><input type="checkbox" id="select-all" onclick="toggleSelectAll()"></th>
+                    <th>时间</th>
+                    <th>级别</th>
+                    <th>来源</th>
+                    <th>内容</th>
+                    <th>设备</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="events-tbody">
+                <tr><td colspan="7" style="text-align:center;padding:36px;color:var(--text-muted);">加载中...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let selectedIds = new Set();
+
+    function levelBadge(level) {
+        if (level === 'success') return '<span class="severity-badge info">成功</span>';
+        if (level === 'warning') return '<span class="severity-badge warning">警告</span>';
+        if (level === 'error') return '<span class="severity-badge critical">错误</span>';
+        return '<span class="severity-badge info">信息</span>';
+    }
+
+    function toggleSelect(id, checked) {
+        if (checked) selectedIds.add(id);
+        else selectedIds.delete(id);
+    }
+
+    function toggleSelectAll() {
+        const checked = document.getElementById('select-all').checked;
+        selectedIds.clear();
+        document.querySelectorAll('.event-check').forEach((item) => {
+            item.checked = checked;
+            if (checked) selectedIds.add(Number(item.value));
+        });
+    }
+
+    async function loadEvents() {
+        let url = '/api/events?limit=200';
+        const level = document.getElementById('filter-level').value;
+        const keyword = document.getElementById('keyword').value.trim();
+        if (level) url += `&level=${encodeURIComponent(level)}`;
+        if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
+        const data = await apiCall(url);
+        if (!data) return;
+        const tbody = document.getElementById('events-tbody');
+        if (!data.events.length) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:36px;color:var(--text-muted);">暂无日志</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.events.map((item) => `
+            <tr>
+                <td><input type="checkbox" class="event-check" value="${item.id}" onchange="toggleSelect(${item.id}, this.checked)"></td>
+                <td>${escapeHtml(item.timestamp)}</td>
+                <td>${levelBadge(item.level)}</td>
+                <td>${escapeHtml(item.source || '-')}</td>
+                <td>${escapeHtml(item.message)}</td>
+                <td>${escapeHtml(item.device_name || '-')} ${item.device_ip ? `(${escapeHtml(item.device_ip)})` : ''}</td>
+                <td><button class="btn btn-outline btn-sm" onclick="deleteEvent(${item.id})">删除</button></td>
+            </tr>
+        `).join('');
+        selectedIds.clear();
+        document.getElementById('select-all').checked = false;
+    }
+
+    async function deleteEvent(id) {
+        if (!confirm('确定删除这条审计日志吗？')) return;
+        const data = await apiCall(`/api/events/${id}`, { method: 'DELETE' });
+        if (data) {
+            showToast(data.message, 'success');
+            loadEvents();
+        }
+    }
+
+    async function deleteSelected() {
+        if (!selectedIds.size) {
+            showToast('请先选择日志', 'warning');
+            return;
+        }
+        if (!confirm(`确定删除 ${selectedIds.size} 条日志吗？`)) return;
+        const data = await apiCall('/api/events/batch-delete', {
+            method: 'POST',
+            body: JSON.stringify({ ids: Array.from(selectedIds) })
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            loadEvents();
+        }
+    }
+
+    loadEvents();
+</script>
+{% endblock %}

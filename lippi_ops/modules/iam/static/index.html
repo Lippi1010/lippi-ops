@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="clear">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lippi IAM</title>
+  <script>
+    (() => {
+      const legacy = { paper: "warm", ocean: "blue", graphite: "dark", premium: "dark", light: "clear" };
+      const allowed = new Set(["clear", "cloud", "blue", "green", "warm", "dark"]);
+      const saved = localStorage.getItem("lippi-ops-theme") || localStorage.getItem("lippiTheme") || "clear";
+      const next = allowed.has(saved) ? saved : (legacy[saved] || "clear");
+      document.documentElement.dataset.theme = next;
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=3.1.3">
+  <link rel="stylesheet" href="/ops-assets/css/platform-unified.css?v=3.1.3">
+</head>
+<body>
+  <div id="appView" class="platform-layout hidden" data-platform-shell>
+    <aside class="platform-sidebar">
+      <a class="platform-brand" href="/">
+        <img class="brand-logo ops-logo-mark" src="/ops-assets/img/lippi-ops-logo.png?v=3.1.3" alt="Lippi Ops">
+        <span>Lippi Ops</span>
+      </a>
+      <nav class="platform-nav" aria-label="平台导航">
+        <a href="/"><span class="nav-dot"></span>总览</a>
+        <a href="/pulse/"><span class="nav-dot"></span>Lippi Pulse</a>
+        <a href="/vcheck/"><span class="nav-dot"></span>Lippi vCheck</a>
+        <a href="/cmdb/"><span class="nav-dot"></span>Lippi CMDB</a>
+        <a class="active" href="/iam/"><span class="nav-dot"></span>Lippi IAM</a>
+      </nav>
+      <div class="platform-footer">
+        <div class="platform-user">
+          <strong id="footerUser" data-platform-user>--</strong>
+          <span id="footerRole" data-platform-role>--</span>
+        </div>
+        <a class="sidebar-action" data-write-only href="/#users" data-ops-action="users">用户管理</a>
+        <a class="sidebar-action" data-write-only href="/audit" data-ops-action="audit">审计日志</a>
+        <a class="sidebar-action" data-write-only href="/#settings" data-ops-action="settings">系统设置</a>
+        <a class="sidebar-action" href="/#about" data-ops-action="about">关于</a>
+        <button id="logoutBtn" class="sidebar-action primary" type="button">退出登录</button>
+      </div>
+    </aside>
+
+    <main class="main-content module-workspace">
+      <header class="module-topbar" data-platform-page-header>
+        <div class="page-heading">
+          <span class="module-kicker" data-platform-kicker>Lippi Ops / Lippi IAM</span>
+          <h1 id="pageTitle" class="page-title" data-platform-title>Lippi IAM</h1>
+        </div>
+        <div class="top-actions">
+          <span id="syncState" class="state-pill">未同步</span>
+          <span id="systemClock" class="clock" data-platform-clock>--</span>
+        </div>
+      </header>
+
+      <nav class="module-tabs" aria-label="Lippi IAM 导航">
+        <button class="nav-item active" type="button" data-view="overview">总览</button>
+        <button class="nav-item" type="button" data-view="accounts">账号台账</button>
+        <button class="nav-item" type="button" data-view="groups">AD 组</button>
+        <button class="nav-item" type="button" data-view="privileged">高权限</button>
+        <button class="nav-item" type="button" data-view="risks">风险账号</button>
+        <button class="nav-item" type="button" data-view="logs">同步日志</button>
+        <button class="nav-item" type="button" data-view="settings" data-write-only>设置</button>
+      </nav>
+
+      <section class="page-content">
+        <section id="overviewView" class="view">
+          <div class="metric-grid">
+            <article class="metric tone-blue"><span>AD 账号</span><strong id="mAccounts">0</strong></article>
+            <article class="metric tone-green"><span>启用账号</span><strong id="mEnabled">0</strong></article>
+            <article class="metric tone-slate"><span>AD 组</span><strong id="mGroups">0</strong></article>
+            <article class="metric tone-amber"><span>高权限账号</span><strong id="mPrivileged">0</strong></article>
+            <article class="metric tone-red"><span>风险账号</span><strong id="mRisks">0</strong></article>
+          </div>
+          <div class="overview-grid">
+            <section class="panel">
+              <div class="panel-head">
+                <h2>风险级别</h2>
+                <button class="btn" type="button" data-jump="risks">查看风险</button>
+              </div>
+              <div class="risk-stack">
+                <div class="risk-high"><span>高</span><strong id="riskHigh">0</strong></div>
+                <div class="risk-medium"><span>中</span><strong id="riskMedium">0</strong></div>
+                <div class="risk-low"><span>低</span><strong id="riskLow">0</strong></div>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head">
+                <h2>最近同步</h2>
+                <button id="overviewSyncBtn" class="btn primary" type="button" data-write-only>立即同步</button>
+              </div>
+              <div class="sync-summary">
+                <div><span>状态</span><strong id="lastSyncStatus">-</strong></div>
+                <div><span>账号</span><strong id="lastSyncAccounts">0</strong></div>
+                <div><span>组</span><strong id="lastSyncGroups">0</strong></div>
+                <div><span>时间</span><strong id="lastSyncTime">-</strong></div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="accountsView" class="view hidden">
+          <div class="filter-panel">
+            <div class="filter-main">
+              <label class="search-field"><span>关键词</span><input id="accountSearch" placeholder="账号、中文名、描述、邮箱、部门、OU、DN"></label>
+              <div class="filter-actions">
+                <button id="clearAccountFiltersBtn" class="btn" type="button">清空</button>
+                <a id="exportAccountsLink" class="btn" href="/iam/api/export/accounts">导出</a>
+              </div>
+            </div>
+            <div class="filter-grid wide">
+              <label>部门<select id="accountDepartmentFilter"><option value="">全部部门</option></select></label>
+              <label>OU<select id="accountOuFilter"><option value="">全部 OU</option></select></label>
+              <label>组<select id="accountGroupFilter"><option value="">全部组</option></select></label>
+              <label>状态<select id="accountStatusFilter"><option value="">全部状态</option><option value="enabled">启用</option><option value="disabled">禁用</option></select></label>
+              <label>权限<select id="accountPrivilegedFilter"><option value="">全部权限</option><option value="true">高权限</option><option value="false">普通账号</option></select></label>
+              <label>风险<select id="accountRiskFilter"><option value="">全部风险</option><option value="true">有风险</option><option value="false">无风险</option></select></label>
+              <label>锁定<select id="accountLockedFilter"><option value="">全部</option><option value="true">已锁定</option><option value="false">未锁定</option></select></label>
+              <label>密码<select id="accountPasswordFilter"><option value="">全部策略</option><option value="never">永不过期</option><option value="expired">已过期</option><option value="expiring">即将到期</option><option value="normal">正常</option></select></label>
+              <label>登录<select id="accountLoginFilter"><option value="">全部登录</option><option value="never">从未登录</option><option value="30">超过 30 天</option><option value="90">超过 90 天</option><option value="180">超过 180 天</option><option value="active30">30 天内活跃</option></select></label>
+              <label>账号到期<select id="accountExpiryFilter"><option value="">全部到期</option><option value="never">永不过期</option><option value="expired">已过期</option><option value="expiring">即将到期</option></select></label>
+            </div>
+            <div id="accountFilterSummary" class="filter-summary"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table account-table">
+              <thead><tr><th>账号</th><th>组织</th><th>状态</th><th>权限</th><th>最近登录</th><th>密码 / 到期</th></tr></thead>
+              <tbody id="accountRows"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="accountPageInfo">共 0 条</span>
+            <select id="accountPageSize"><option value="50">50 条/页</option><option value="100" selected>100 条/页</option><option value="200">200 条/页</option></select>
+            <button id="accountPrevBtn" class="btn" type="button">上一页</button>
+            <span id="accountPageLabel">1 / 1</span>
+            <button id="accountNextBtn" class="btn" type="button">下一页</button>
+          </div>
+        </section>
+
+        <section id="groupsView" class="view hidden">
+          <div class="filter-panel">
+            <div class="filter-main">
+              <label class="search-field"><span>关键词</span><input id="groupSearch" placeholder="组名、SAM、描述、OU、DN"></label>
+              <div class="filter-actions">
+                <button id="clearGroupFiltersBtn" class="btn" type="button">清空</button>
+                <a class="btn" href="/iam/api/export/groups">导出</a>
+              </div>
+            </div>
+            <div class="filter-grid">
+              <label>OU<select id="groupOuFilter"><option value="">全部 OU</option></select></label>
+              <label>权限<select id="groupPrivilegedFilter"><option value="">全部组</option><option value="true">高权限组</option><option value="false">普通组</option></select></label>
+              <label>作用域<select id="groupScopeFilter"><option value="">全部作用域</option><option value="global">全局</option><option value="domain_local">域本地</option><option value="universal">通用</option></select></label>
+              <label>成员规模<select id="groupMemberFilter"><option value="">全部规模</option><option value="empty">空组</option><option value="small">1-10</option><option value="medium">11-100</option><option value="large">100+</option></select></label>
+            </div>
+            <div id="groupFilterSummary" class="filter-summary"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table group-table">
+              <thead><tr><th>组</th><th>作用域</th><th>成员</th><th>权限</th><th>位置</th></tr></thead>
+              <tbody id="groupRows"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="groupPageInfo">共 0 条</span>
+            <select id="groupPageSize"><option value="50">50 条/页</option><option value="100" selected>100 条/页</option><option value="200">200 条/页</option></select>
+            <button id="groupPrevBtn" class="btn" type="button">上一页</button>
+            <span id="groupPageLabel">1 / 1</span>
+            <button id="groupNextBtn" class="btn" type="button">下一页</button>
+          </div>
+        </section>
+
+        <section id="privilegedView" class="view hidden">
+          <div class="filter-panel compact">
+            <div class="filter-main">
+              <label class="search-field"><span>关键词</span><input id="privilegedSearch" placeholder="高权限账号、中文名、来源、部门"></label>
+              <div class="filter-actions">
+                <button id="clearPrivilegedFiltersBtn" class="btn" type="button">清空</button>
+                <a class="btn" href="/iam/api/export/privileged">导出</a>
+              </div>
+            </div>
+            <div class="filter-grid">
+              <label>锁定<select id="privilegedLockedFilter"><option value="">全部</option><option value="true">已锁定</option><option value="false">未锁定</option></select></label>
+              <label>密码<select id="privilegedPasswordFilter"><option value="">全部策略</option><option value="never">永不过期</option><option value="expired">已过期</option><option value="expiring">即将到期</option><option value="normal">正常</option></select></label>
+              <label>登录<select id="privilegedLoginFilter"><option value="">全部登录</option><option value="never">从未登录</option><option value="30">超过 30 天</option><option value="90">超过 90 天</option><option value="180">超过 180 天</option><option value="active30">30 天内活跃</option></select></label>
+            </div>
+            <div id="privilegedFilterSummary" class="filter-summary"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table privileged-table">
+              <thead><tr><th>账号</th><th>命中来源</th><th>状态</th><th>最近登录</th><th>密码 / 到期</th></tr></thead>
+              <tbody id="privilegedRows"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="privilegedPageInfo">共 0 条</span>
+            <select id="privilegedPageSize"><option value="50">50 条/页</option><option value="100" selected>100 条/页</option><option value="200">200 条/页</option></select>
+            <button id="privilegedPrevBtn" class="btn" type="button">上一页</button>
+            <span id="privilegedPageLabel">1 / 1</span>
+            <button id="privilegedNextBtn" class="btn" type="button">下一页</button>
+          </div>
+        </section>
+
+        <section id="risksView" class="view hidden">
+          <div class="filter-panel">
+            <div class="filter-main">
+              <label class="search-field"><span>关键词</span><input id="riskSearch" placeholder="账号、部门、OU、风险说明"></label>
+              <div class="filter-actions">
+                <button id="clearRiskFiltersBtn" class="btn" type="button">清空</button>
+                <a class="btn" href="/iam/api/export/risks">导出</a>
+              </div>
+            </div>
+            <div class="filter-grid">
+              <label>级别<select id="riskSeverityFilter"><option value="">全部级别</option><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select></label>
+              <label>类型<select id="riskTypeFilter"><option value="">全部风险类型</option></select></label>
+              <label>账号<select id="riskPrivilegedFilter"><option value="">全部账号</option><option value="true">高权限</option><option value="false">普通账号</option></select></label>
+              <label>状态<select id="riskEnabledFilter"><option value="">全部状态</option><option value="true">启用</option><option value="false">禁用</option></select></label>
+              <label>依据<select id="riskDueFilter"><option value="">全部依据</option><option value="login">登录</option><option value="password">密码到期</option><option value="account">账号到期</option></select></label>
+            </div>
+            <div id="riskFilterSummary" class="filter-summary"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table risk-table">
+              <thead><tr><th>级别</th><th>账号</th><th>风险</th><th>依据</th><th>关键时间</th></tr></thead>
+              <tbody id="riskRows"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <span id="riskPageInfo">共 0 条</span>
+            <select id="riskPageSize"><option value="50">50 条/页</option><option value="100" selected>100 条/页</option><option value="200">200 条/页</option></select>
+            <button id="riskPrevBtn" class="btn" type="button">上一页</button>
+            <span id="riskPageLabel">1 / 1</span>
+            <button id="riskNextBtn" class="btn" type="button">下一页</button>
+          </div>
+        </section>
+
+        <section id="logsView" class="view hidden">
+          <div class="filter-panel compact">
+            <div class="filter-main">
+              <label><span>状态</span><select id="logStatusFilter"><option value="">全部状态</option><option value="success">成功</option><option value="failed">失败</option><option value="running">运行中</option></select></label>
+              <div class="filter-actions">
+                <button id="refreshLogsBtn" class="btn" type="button">刷新</button>
+                <a class="btn" href="/iam/api/export/sync-logs">导出</a>
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>开始时间</th><th>类型</th><th>状态</th><th>账号</th><th>组</th><th>风险</th><th>触发人</th><th>错误</th></tr></thead>
+              <tbody id="logRows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="settingsView" class="view hidden">
+          <div class="overview-grid">
+            <section class="panel">
+              <div class="panel-head"><h2>LDAP 只读连接</h2></div>
+              <form id="configForm" class="form-grid">
+                <label>域控地址<input name="domain_host" placeholder="dc01.example.com"></label>
+                <label>端口<input name="port" type="number" min="1" max="65535" value="636"></label>
+                <label class="check-line"><input name="use_ssl" type="checkbox" checked> 使用 LDAPS</label>
+                <label>超时秒数<input name="timeout_seconds" type="number" min="1" max="120" value="8"></label>
+                <label>绑定账号<input name="bind_dn" placeholder="CN=ldap-reader,OU=Service,DC=example,DC=com"></label>
+                <label>绑定密码<input name="bind_password" type="password" autocomplete="new-password"></label>
+                <label class="span-2">Base DN<input name="base_dn" placeholder="DC=example,DC=com"></label>
+                <label>同步时间<input id="scheduleTime" type="time" value="02:00"></label>
+                <label class="check-line"><input name="sync_enabled" type="checkbox" checked> 启用每日同步</label>
+                <div class="form-actions span-2">
+                  <button class="btn primary" type="submit">保存配置</button>
+                  <button id="testConfigBtn" class="btn" type="button">测试连接</button>
+                  <button id="manualSyncBtn" class="btn" type="button">立即同步</button>
+                </div>
+              </form>
+              <div id="configHint" class="hint"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>风险阈值</h2></div>
+              <form id="thresholdForm" class="form-grid single">
+                <label>普通账号长期未登录天数<input name="normal_inactive_days" type="number" min="1" max="3650"></label>
+                <label>高权限长期未登录天数<input name="privileged_inactive_days" type="number" min="1" max="3650"></label>
+                <label>密码到期预警天数<input name="password_expiring_days" type="number" min="1" max="3650"></label>
+                <label>账号到期预警天数<input name="account_expiring_days" type="number" min="1" max="3650"></label>
+                <label>长期未改密码天数<input name="stale_password_days" type="number" min="1" max="3650"></label>
+                <div class="form-actions">
+                  <button class="btn primary" type="submit">保存阈值</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="toastHost" class="toast-host"></div>
+  <script src="app.js?v=3.1.3"></script>
+</body>
+</html>

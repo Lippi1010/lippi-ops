@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="clear">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lippi Ops - 工作台</title>
+  <script>
+    (() => {
+      const legacy = { paper: "warm", ocean: "blue", graphite: "dark", premium: "dark", light: "clear" };
+      const allowed = new Set(["clear", "cloud", "blue", "green", "warm", "dark"]);
+      const saved = localStorage.getItem("lippi-ops-theme") || localStorage.getItem("lippiTheme") || "clear";
+      const next = allowed.has(saved) ? saved : (legacy[saved] || "clear");
+      document.documentElement.dataset.theme = next;
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=3.1.3">
+  <link rel="stylesheet" href="platform-panel.css?v=3.1.3">
+  <link rel="stylesheet" href="/ops-assets/css/platform-unified.css?v=3.1.3">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      try {
+        new Function("async function test(){ await Promise.resolve(1); }");
+        root.className += " modern-browser";
+      } catch (err) {
+        root.className += " legacy-browser";
+      }
+    })();
+  </script>
+</head>
+<body>
+  <div id="appView" class="app-shell platform-layout hidden" data-platform-shell>
+    <aside class="platform-sidebar">
+      <a class="platform-brand" href="/">
+        <img class="brand-logo ops-logo-mark" src="/ops-assets/img/lippi-ops-logo.png?v=3.1.3" alt="Lippi Ops">
+        <span>Lippi Ops</span>
+      </a>
+      <nav class="platform-nav" aria-label="平台导航">
+        <a href="/"><span class="nav-dot"></span>总览</a>
+        <a href="/pulse/"><span class="nav-dot"></span>Lippi Pulse</a>
+        <a class="active" href="/vcheck/"><span class="nav-dot"></span>Lippi vCheck</a>
+        <a href="/cmdb/"><span class="nav-dot"></span>Lippi CMDB</a>
+        <a href="/iam/"><span class="nav-dot"></span>Lippi IAM</a>
+      </nav>
+      <div class="platform-footer">
+        <div class="platform-user">
+          <strong id="footerUser" data-platform-user>--</strong>
+          <span id="footerRole" data-platform-role>--</span>
+        </div>
+        <a class="sidebar-action" data-ops-action="users" data-write-only="true" href="#users">用户管理</a>
+        <a class="sidebar-action" data-ops-action="audit" data-write-only="true" href="/audit">审计日志</a>
+        <a class="sidebar-action" data-ops-action="settings" data-write-only="true" href="#settings">系统设置</a>
+        <a class="sidebar-action" data-ops-action="about" href="#about">关于</a>
+        <button id="sidebarLogoutBtn" class="sidebar-action primary" data-ops-action="logout">退出登录</button>
+      </div>
+    </aside>
+    <main class="main module-workspace">
+      <header class="topbar module-topbar" data-platform-page-header>
+        <div class="page-heading">
+          <span class="module-kicker" data-platform-kicker>Lippi Ops 工作区</span>
+          <h1 id="pageTitle" class="page-title" data-platform-title>工作台</h1>
+        </div>
+        <div class="top-actions">
+          <span id="systemTime" class="time-pill" data-platform-clock>--</span>
+        </div>
+      </header>
+      <nav class="module-tabs" aria-label="Lippi vCheck 功能导航">
+        <a class="active" data-module-nav data-view="dashboard">工作台</a>
+        <a data-module-nav data-view="risks">风险中心</a>
+        <a data-module-nav data-view="runs">巡检中心</a>
+        <a data-module-nav data-view="vcenters" data-write-only="true">vCenter 管理</a>
+        <a data-module-nav data-view="rules" data-write-only="true">策略配置</a>
+        <a data-module-nav data-view="settings" data-write-only="true">系统设置</a>
+      </nav>
+
+      <div class="page-content module-shell">
+      <section id="dashboardView" class="view">
+        <div class="command-center">
+          <article class="health-card">
+            <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="48"></circle><circle id="scoreRing" cx="60" cy="60" r="48"></circle></svg><div><strong id="healthScore">--</strong><span>健康分</span></div></div>
+            <div><h2 id="healthTitle">正在加载风险状态</h2></div>
+          </article>
+          <article class="metric"><span>vCenter</span><strong id="mVcenters">0</strong><small id="mEnabled">0 个启用</small></article>
+          <article class="metric"><span>巡检次数</span><strong id="mRuns">0</strong><small>累计执行</small></article>
+          <article class="metric"><span>活跃风险</span><strong id="mRisks">0</strong><small>未恢复 / 未忽略</small></article>
+          <article class="metric danger"><span>严重风险</span><strong id="mCritical">0</strong><small>优先处理</small></article>
+        </div>
+
+        <section class="priority-board">
+          <button data-risk-jump="critical"><span>严重</span><strong id="pCritical">0</strong></button>
+          <button data-risk-jump="high"><span>高风险</span><strong id="pHigh">0</strong></button>
+          <button data-risk-jump="medium"><span>中风险</span><strong id="pMedium">0</strong></button>
+          <button data-risk-jump="low"><span>低风险</span><strong id="pLow">0</strong></button>
+        </section>
+
+        <section class="insight-band">
+          <article><span>今日待处理重点</span><strong>存储容量</strong><em id="insightCapacity">0 项</em></article>
+          <article><span>快照治理</span><strong>快照超期</strong><em id="insightSnapshot">0 项</em></article>
+          <article><span>基础健康</span><strong>VMware Tools</strong><em id="insightVmtools">0 项</em></article>
+        </section>
+
+        <div class="grid two">
+          <section class="panel"><div class="panel-head"><h2>最应该处理的问题</h2></div><div id="topRisks" class="risk-list compact"></div></section>
+          <section class="panel"><div class="panel-head"><h2>最近巡检</h2></div><div class="table-wrap"><table><thead><tr><th>ID</th><th>vCenter</th><th>状态</th><th>风险概览</th><th>时间</th><th>操作</th></tr></thead><tbody id="latestRuns"></tbody></table></div></section>
+        </div>
+      </section>
+
+      <section id="risksView" class="view hidden">
+        <section class="panel">
+          <div class="panel-head inline">
+            <div><h2>风险中心</h2></div>
+            <div class="filter-row">
+              <input id="riskSearch" placeholder="搜索风险、虚拟机、IP、存储、主机">
+              <select id="riskSeverity"><option value="all">全部级别</option><option value="critical">严重</option><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select>
+              <select id="riskFilter"><option value="active">活跃风险</option><option value="new">新发现</option><option value="ongoing">持续中</option><option value="acknowledged">已确认</option><option value="recovered">已恢复</option><option value="ignored">已忽略</option><option value="all">全部</option></select>
+              <select id="riskSort"><option value="severity">按风险等级</option><option value="name">按虚拟机/对象名称</option><option value="ip">按 IP 地址</option><option value="last_seen">按最近发现</option></select>
+              <button id="resetRiskFiltersBtn" class="ghost" type="button">重置</button>
+            </div>
+          </div>
+          <div class="result-strip"><span id="riskResultMeta">正在加载风险</span></div>
+          <div class="category-rail">
+            <button data-risk-category="">全部</button><button data-risk-category="capacity">容量</button><button data-risk-category="snapshot">快照</button><button data-risk-category="vmtools">VMware Tools</button><button data-risk-category="host">主机</button><button data-risk-category="cluster">集群</button>
+          </div>
+          <div class="bulkbar" data-write-only="true">
+            <label class="check"><input id="selectAllRisks" type="checkbox"> 全选当前页</label>
+            <select id="bulkStatus"><option value="">批量状态</option><option value="acknowledged">已确认</option><option value="ignored">已忽略</option><option value="recovered">已恢复</option><option value="ongoing">持续中</option></select>
+            <input id="bulkOwner" placeholder="批量责任人">
+            <button id="bulkApplyBtn" class="secondary">应用到选中项</button>
+            <button id="bulkClearOwnerBtn" class="ghost" type="button">清空责任人</button>
+            <button id="bulkClearNoteBtn" class="ghost" type="button">清空备注</button>
+            <button id="exportSelectedRisksBtn" class="ghost" type="button">导出选中</button>
+            <button id="exportAllRisksBtn" type="button">导出当前全部</button>
+          </div>
+          <div class="list-top-controls">
+            <button id="riskToggleListBtn" class="ghost" type="button">折叠清单</button>
+            <div class="pager top-pager"><button id="riskTopPrevBtn" class="ghost" type="button">上一页</button><span id="riskTopPageMeta">第 1 页</span><button id="riskTopNextBtn" class="ghost" type="button">下一页</button></div>
+          </div>
+          <div id="riskRows" class="risk-list"></div>
+          <div class="pager"><button id="riskPrevBtn" class="ghost" type="button">上一页</button><span id="riskPageMeta">第 1 页</span><button id="riskNextBtn" class="ghost" type="button">下一页</button></div>
+        </section>
+      </section>
+
+      <section id="vcentersView" class="view hidden">
+        <section class="panel">
+          <div class="panel-head"><h2>接入 vCenter</h2></div>
+          <form id="vcForm" class="grid-form">
+            <input name="name" placeholder="名称" required>
+            <input name="host" placeholder="vCenter 地址或 IP" required>
+            <input name="username" placeholder="账号" required>
+            <input name="password" placeholder="密码" type="password" required>
+            <div class="schedule-control">
+              <select name="schedule_type">
+                <option value="daily">每天</option>
+                <option value="weekly">每周</option>
+                <option value="monthly">每月</option>
+              </select>
+              <select name="schedule_weekday" class="schedule-weekly hidden">
+                <option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="0">周日</option>
+              </select>
+              <select name="schedule_monthday" class="schedule-monthly hidden">
+                <option value="1">1 日</option><option value="2">2 日</option><option value="3">3 日</option><option value="4">4 日</option><option value="5">5 日</option><option value="6">6 日</option><option value="7">7 日</option><option value="8">8 日</option><option value="9">9 日</option><option value="10">10 日</option><option value="11">11 日</option><option value="12">12 日</option><option value="13">13 日</option><option value="14">14 日</option><option value="15">15 日</option><option value="16">16 日</option><option value="17">17 日</option><option value="18">18 日</option><option value="19">19 日</option><option value="20">20 日</option><option value="21">21 日</option><option value="22">22 日</option><option value="23">23 日</option><option value="24">24 日</option><option value="25">25 日</option><option value="26">26 日</option><option value="27">27 日</option><option value="28">28 日</option>
+              </select>
+              <input name="schedule_time" type="time" value="02:00">
+              <input name="schedule_cron" type="hidden" value="0 2 * * *">
+            </div>
+            <label class="check"><input name="verify_ssl" type="checkbox"> 校验证书</label>
+            <button id="testNewVCenterBtn" class="ghost" type="button">测试连接</button>
+            <button type="submit">添加</button>
+            <p id="vcTestHint" class="hint form-wide" aria-live="polite"></p>
+          </form>
+        </section>
+        <section class="panel"><div class="panel-head inline"><div><h2>vCenter 清单</h2></div><div class="button-row" data-write-only="true"><button id="runSelectedVCentersBtn" class="secondary" type="button">巡检选中</button><button id="runAllVCentersBtn" type="button">巡检全部</button></div></div><div class="list-top-controls"><button id="vcToggleListBtn" class="ghost" type="button">折叠清单</button></div><div id="vcListBody" class="table-wrap"><table><thead><tr><th data-write-only="true"><label class="table-check"><input id="selectAllVCenters" type="checkbox"> 选择</label></th><th>ID</th><th>名称</th><th>地址</th><th>账号</th><th>计划</th><th>下次巡检</th><th>状态</th><th>操作</th></tr></thead><tbody id="vcRows"></tbody></table></div></section>
+      </section>
+
+      <section id="runsView" class="view hidden">
+        <section class="panel">
+          <div class="panel-head inline"><div><h2>巡检中心</h2></div><div class="button-row" data-write-only="true"><button id="selectAllRunsBtn" class="ghost" type="button">全选当前结果</button><button id="deleteSelectedRunsBtn" class="danger" type="button">删除选中</button></div></div>
+          <div class="list-tools">
+            <input id="runSearch" placeholder="搜索 vCenter、ID 或错误信息">
+            <select id="runStatusFilter"><option value="all">全部状态</option><option value="success">成功</option><option value="failed">失败</option><option value="running">运行中</option></select>
+            <select id="runRiskFilter"><option value="all">全部记录</option><option value="has">只看有风险</option><option value="none">只看无风险</option></select>
+            <button id="resetRunFiltersBtn" class="ghost" type="button">重置</button>
+            <span id="runResultMeta" class="count-pill">0 条记录</span>
+          </div>
+          <div class="list-top-controls">
+            <button id="runToggleListBtn" class="ghost" type="button">折叠清单</button>
+            <div class="pager top-pager"><button id="runTopPrevBtn" class="ghost" type="button">上一页</button><span id="runTopPageMeta">第 1 页</span><button id="runTopNextBtn" class="ghost" type="button">下一页</button></div>
+          </div>
+          <div id="runListBody" class="table-wrap"><table><thead><tr><th data-write-only="true">选择</th><th>ID</th><th>vCenter</th><th>状态</th><th>开始时间</th><th>风险概览</th><th>错误诊断</th><th>操作</th></tr></thead><tbody id="runRows"></tbody></table></div>
+          <div class="pager"><button id="runPrevBtn" class="ghost" type="button">上一页</button><span id="runPageMeta">第 1 页</span><button id="runNextBtn" class="ghost" type="button">下一页</button></div>
+        </section>
+      </section>
+
+      <section id="runDetailView" class="view hidden">
+        <section class="panel">
+          <div class="panel-head inline">
+            <div><h2 id="runDetailTitle">巡检详情</h2></div>
+            <div class="tabbar">
+              <button class="tab active" data-detail-tab="findings">全部</button>
+              <button class="tab" data-detail-tab="vm_findings">虚拟机</button>
+              <button class="tab" data-detail-tab="datastore_findings">存储</button>
+              <button class="tab" data-detail-tab="host_findings">主机</button>
+              <button class="tab" data-detail-tab="cluster_findings">集群</button>
+              <button class="tab" data-detail-tab="templates">模板</button>
+            </div>
+          </div>
+          <div class="detail-tools">
+            <input id="detailSearch" placeholder="搜索当前巡检结果">
+            <select id="detailSeverity"><option value="critical_high">严重 + 高</option><option value="all">全部级别</option><option value="critical">严重</option><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select>
+            <select id="detailExportPreset"><option value="visible">当前筛选结果</option><option value="critical,high">严重 + 高</option><option value="critical">仅严重</option><option value="high">仅高</option><option value="medium">仅中</option><option value="low">仅低</option><option value="all">全部问题</option></select>
+            <button id="exportPresetBtn" class="secondary" type="button">导出范围</button>
+            <button id="exportSelectedFindingsBtn" type="button">导出勾选</button>
+            <button id="resetDetailFiltersBtn" class="ghost" type="button">重置</button>
+            <span id="detailSelectionMeta" class="count-pill">已选 0 项</span>
+          </div>
+          <div class="detail-metrics" id="runDetailMetrics"></div>
+          <div class="table-wrap">
+            <table class="sortable-table">
+              <thead><tr><th><label class="table-check"><input id="selectAllDetailFindings" type="checkbox"> 选择</label></th><th data-sort="severity">级别</th><th data-sort="risk_status">状态</th><th data-sort="object_type">对象类型</th><th data-sort="object_name">对象名称</th><th data-sort="category">问题分类</th><th data-sort="message">问题信息</th><th data-sort="recommendation">处理建议</th><th data-sort="owner">责任人</th></tr></thead>
+              <tbody id="runDetailRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section id="rulesView" class="view hidden">
+        <section class="panel wide rules-panel">
+          <div class="panel-head inline">
+            <div><h2>策略配置</h2></div>
+            <button class="primary-action" form="rulesForm" type="submit">保存策略</button>
+          </div>
+          <form id="rulesForm" class="rule-list"></form>
+        </section>
+      </section>
+
+      <section id="settingsView" class="view hidden">
+        <form id="notifyForm" class="settings-layout" data-write-only="true">
+          <section class="panel settings-card">
+            <div class="panel-head"><h2>邮件告警</h2></div>
+            <div class="settings-form">
+              <label class="switch"><input name="smtp_enabled" type="checkbox"> 启用 SMTP 推送</label>
+              <label class="switch"><input name="smtp_use_tls" type="checkbox" checked> 使用 SSL/TLS</label>
+              <label>SMTP 服务器<input name="smtp_host" placeholder="smtp.example.com"></label>
+              <label>端口<input name="smtp_port" type="number" min="1" value="465"></label>
+              <label>用户名<input name="smtp_username" placeholder="mail@example.com"></label>
+              <label>密码<input name="smtp_password" type="password" placeholder="留空则保留原密码"></label>
+              <label>发件地址<input name="smtp_from" placeholder="Lippi vCheck <mail@example.com>"></label>
+              <label>收件地址<input name="smtp_to" placeholder="多个地址可用逗号分隔"></label>
+            </div>
+          </section>
+
+          <section class="panel settings-card">
+            <div class="panel-head"><h2>企业微信告警</h2></div>
+            <div class="settings-form">
+              <label class="switch"><input name="enabled" type="checkbox"> 启用企业微信推送</label>
+              <label>Webhook URL<input name="webhook" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..."></label>
+              <label>最低推送级别<select name="min_severity"><option value="critical">严重</option><option value="high">高</option><option value="medium">中</option><option value="low">低</option></select></label>
+              <label>重复告警间隔小时<input name="repeat_hours" type="number" min="1" value="24"></label>
+              <label class="switch"><input name="send_recovery" type="checkbox"> 推送恢复通知</label>
+              <div class="button-row"><button type="submit">保存通知配置</button><button type="button" id="previewNotifyBtn" class="ghost">预览内容</button><button type="button" id="testNotifyBtn" class="secondary">发送测试</button></div>
+              <p id="notifyHint" class="hint"></p>
+            </div>
+          </section>
+        </form>
+      </section>
+
+      </div>
+    </main>
+  </div>
+
+  <div id="vcEditModal" class="modal hidden">
+    <div class="modal-card wide-modal">
+      <div class="modal-head"><h2>编辑 vCenter</h2><button id="vcEditClose" class="ghost">关闭</button></div>
+      <form id="vcEditForm" class="settings-form">
+        <input name="id" type="hidden">
+        <div class="smtp-grid">
+          <label>名称<input name="name" required></label>
+          <label>vCenter 地址或 IP<input name="host" required></label>
+          <label>账号<input name="username" required></label>
+          <label>密码<input name="password" type="password" placeholder="留空则保留原密码"></label>
+          <label>巡检计划
+            <div class="schedule-control">
+              <select name="schedule_type">
+                <option value="daily">每天</option>
+                <option value="weekly">每周</option>
+                <option value="monthly">每月</option>
+              </select>
+              <select name="schedule_weekday" class="schedule-weekly hidden">
+                <option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="0">周日</option>
+              </select>
+              <select name="schedule_monthday" class="schedule-monthly hidden">
+                <option value="1">1 日</option><option value="2">2 日</option><option value="3">3 日</option><option value="4">4 日</option><option value="5">5 日</option><option value="6">6 日</option><option value="7">7 日</option><option value="8">8 日</option><option value="9">9 日</option><option value="10">10 日</option><option value="11">11 日</option><option value="12">12 日</option><option value="13">13 日</option><option value="14">14 日</option><option value="15">15 日</option><option value="16">16 日</option><option value="17">17 日</option><option value="18">18 日</option><option value="19">19 日</option><option value="20">20 日</option><option value="21">21 日</option><option value="22">22 日</option><option value="23">23 日</option><option value="24">24 日</option><option value="25">25 日</option><option value="26">26 日</option><option value="27">27 日</option><option value="28">28 日</option>
+              </select>
+              <input name="schedule_time" type="time" value="02:00">
+              <input name="schedule_cron" type="hidden" value="0 2 * * *">
+            </div>
+          </label>
+          <label class="switch"><input name="enabled" type="checkbox"> 启用</label>
+          <label class="switch"><input name="verify_ssl" type="checkbox"> 校验证书</label>
+        </div>
+        <div class="button-row"><button id="testEditVCenterBtn" class="ghost" type="button">测试连接</button><button type="submit">保存 vCenter</button></div>
+        <p id="vcEditTestHint" class="hint" aria-live="polite"></p>
+        </form>
+    </div>
+  </div>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+  <script src="platform-panel.js?v=3.1.3"></script>
+  <script>
+    (function () {
+      var script = document.createElement("script");
+      script.src = document.documentElement.className.indexOf("legacy-browser") >= 0 || window.location.search.indexOf("legacy=1") >= 0
+        ? "app-legacy.js?v=3.1.3"
+        : "app.js?v=3.1.3";
+      document.body.appendChild(script);
+    })();
+  </script>
+</body>
+</html>
+

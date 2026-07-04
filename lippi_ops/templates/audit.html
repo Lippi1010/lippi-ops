@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="clear">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lippi Ops - 审计日志</title>
+  <script>
+    (() => {
+      const saved = localStorage.getItem("lippi-ops-theme") || "clear";
+      const legacy = { paper: "warm", ocean: "blue", graphite: "dark", premium: "dark", light: "clear" };
+      document.documentElement.dataset.theme = legacy[saved] || saved;
+    })();
+  </script>
+  <link rel="stylesheet" href="/ops-assets/css/ops.css?v={{ version }}">
+  <link rel="stylesheet" href="/ops-assets/css/platform-panel.css?v={{ version }}">
+  <style>
+    :root{--platform-font:"Segoe UI","Microsoft YaHei","PingFang SC",Arial,sans-serif;--header-title-size:34px;--header-kicker-size:12px;--header-subtitle-size:13px;--header-gap:7px;--header-min-height:116px;--header-padding:28px}
+    :root,html[data-theme="clear"]{color-scheme:light;--app-bg:#f4f7fb;--sidebar:#ffffff;--sidebar-2:#f8fafc;--surface:#ffffff;--surface-2:#f7fbff;--line:#d9e3ee;--text:#142033;--muted:#64748b;--primary:#1769c2;--accent:#128071;--success:#15803d;--danger:#b42318;--warning:#b7791f;--shadow:0 18px 48px rgba(24,35,52,.10)}
+    html[data-theme="cloud"]{color-scheme:light;--app-bg:#eef3f8;--sidebar:#fbfcfe;--sidebar-2:#f3f6fa;--surface:#ffffff;--surface-2:#f3f7fb;--line:#d4deea;--text:#162033;--muted:#63738a;--primary:#3b647f;--accent:#50758f;--success:#2f855a;--shadow:0 16px 42px rgba(31,45,61,.09)}
+    html[data-theme="blue"]{color-scheme:light;--app-bg:#eef5ff;--sidebar:#ffffff;--sidebar-2:#f2f7ff;--surface:#ffffff;--surface-2:#f1f7ff;--line:#cfe0f4;--text:#102033;--muted:#5c708a;--primary:#1d4ed8;--accent:#0f6fae;--success:#12805c;--shadow:0 18px 48px rgba(37,99,235,.12)}
+    html[data-theme="green"]{color-scheme:light;--app-bg:#eff8f3;--sidebar:#ffffff;--sidebar-2:#f2fbf6;--surface:#ffffff;--surface-2:#f1fbf5;--line:#cfe5d8;--text:#10251d;--muted:#5f7569;--primary:#14735b;--accent:#19906f;--success:#15803d;--shadow:0 18px 48px rgba(20,115,91,.12)}
+    html[data-theme="warm"]{color-scheme:light;--app-bg:#f8f3ec;--sidebar:#fffdf8;--sidebar-2:#fbf6ee;--surface:#fffdf8;--surface-2:#faf2e8;--line:#eadbc8;--text:#2a2118;--muted:#7b6958;--primary:#a0522d;--accent:#b7791f;--success:#2f855a;--shadow:0 18px 48px rgba(120,80,45,.10)}
+    html[data-theme="dark"]{color-scheme:dark;--app-bg:#0b1220;--sidebar:#101827;--sidebar-2:#111c2e;--surface:#141f31;--surface-2:#1a2940;--line:#26384e;--text:#eef6ff;--muted:#9fb0c6;--primary:#63a7ff;--accent:#26c6b8;--success:#3ddc97;--danger:#ff6b6b;--warning:#f7b955;--shadow:0 22px 70px rgba(0,0,0,.34)}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:var(--platform-font);background:var(--app-bg);color:var(--text)}a{color:inherit;text-decoration:none}button,input,select{font:inherit}button{cursor:pointer}input,select{min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);padding:8px 10px;outline-color:var(--primary)}
+    .platform-layout{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh}.platform-sidebar{height:100vh;min-height:0;padding:20px 14px;display:flex;flex-direction:column;position:sticky;top:0;overflow:hidden;background:linear-gradient(180deg,#fff 0%,var(--sidebar) 100%);border-right:1px solid var(--line);box-shadow:10px 0 34px rgba(15,23,42,.05);z-index:10}.platform-brand{display:grid;justify-items:center;gap:10px;padding:10px 8px 22px;border-bottom:1px solid var(--line);font-size:20px;font-weight:900}.brand-logo{width:104px;height:104px;border-radius:24px;overflow:hidden;display:block;object-fit:cover;border:1px solid rgba(23,105,194,.16);box-shadow:0 18px 40px rgba(23,105,194,.16);background:#07182e}
+    .platform-nav{display:grid;gap:8px;padding:16px 0;min-height:0;flex:1;overflow-y:auto;align-content:start;grid-auto-rows:min-content}.platform-nav a{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 14px;border-radius:10px;color:var(--muted);font-size:14px;font-weight:800}.platform-nav a.active,.platform-nav a:hover{color:var(--primary);background:linear-gradient(90deg,rgba(23,105,194,.10),rgba(18,128,113,.06));box-shadow:inset 3px 0 0 var(--primary)}.nav-dot{width:8px;height:8px;border-radius:99px;background:currentColor;opacity:.72}.platform-footer{margin-top:auto;display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}.platform-user{display:grid;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 10px 24px rgba(15,23,42,.04)}.platform-user strong{font-size:13px}.platform-user span{font-size:12px;color:var(--muted)}.sidebar-action{width:100%;min-height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font-size:14px;font-weight:800}.sidebar-action.active{color:var(--primary);background:linear-gradient(90deg,rgba(23,105,194,.10),rgba(18,128,113,.06));box-shadow:inset 3px 0 0 var(--primary)}.sidebar-action.primary{border-color:transparent;background:linear-gradient(135deg,var(--primary),var(--accent));color:#fff}
+    .ops-main{min-width:0;padding:var(--header-padding)}.ops-topbar,.module-topbar{min-height:var(--header-min-height);display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0 0 22px}.page-heading{display:grid;gap:var(--header-gap)}.module-kicker{margin:0;color:var(--accent);font-size:var(--header-kicker-size);font-weight:900;text-transform:uppercase;letter-spacing:0}.page-title{margin:0;font-size:var(--header-title-size);font-weight:900;line-height:1.14;letter-spacing:0}.ops-topbar time{color:var(--muted);padding:9px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+    .audit-toolbar,.audit-panel{border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 10px 30px rgba(15,23,42,.04)}.audit-toolbar{display:grid;grid-template-columns:180px minmax(260px,1fr) auto;gap:12px;align-items:end;padding:18px;margin-bottom:16px}.audit-toolbar label{display:grid;gap:6px;color:var(--muted);font-size:12px;font-weight:700}.btn{min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-weight:800;padding:0 14px}.btn.primary{border-color:transparent;color:#fff;background:linear-gradient(135deg,var(--primary),var(--accent))}.audit-panel{overflow:hidden}.audit-panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border-bottom:1px solid var(--line)}.audit-panel-head h2{margin:0;font-size:18px}.hint{color:var(--muted);font-size:12px;line-height:1.5}.data-table{width:100%;border-collapse:collapse;background:var(--surface)}.data-table th,.data-table td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;vertical-align:top}.data-table th{color:var(--muted);background:var(--sidebar-2);white-space:nowrap}.data-table tr:last-child td{border-bottom:0}.toast-host{position:fixed;right:18px;top:18px;z-index:1100;display:grid;gap:10px;width:min(360px,calc(100vw - 36px))}.toast{padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--success);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}.toast.error{border-left-color:var(--danger)}
+    .platform-panel-overlay{position:fixed;inset:0;display:none;background:rgba(15,23,42,.42);backdrop-filter:blur(6px);z-index:1200}.platform-panel-overlay.active{display:flex}.platform-panel-side{align-items:stretch;justify-content:flex-end;padding:0}.platform-panel-side-card{width:min(760px,100vw);height:100vh;overflow:hidden;border:0;border-left:1px solid rgba(148,163,184,.32);background:#fff;box-shadow:-28px 0 90px rgba(15,23,42,.22)}.platform-panel-frame{width:100%;height:100%;border:0;background:#fff}.platform-panel-about{align-items:center;justify-content:center;padding:24px}.platform-about-card{width:min(420px,calc(100vw - 32px));padding:24px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);box-shadow:var(--shadow)}.platform-about-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:18px}.platform-about-head h2{margin:0;font-size:24px;font-weight:900}.platform-panel-close{min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-weight:800;cursor:pointer}.platform-about-lines{display:grid;gap:12px}.platform-about-lines p{margin:0;display:flex;justify-content:space-between;gap:18px;color:var(--muted)}.platform-about-lines strong{color:var(--text)}
+    @media(max-width:980px){.platform-layout{grid-template-columns:1fr}.platform-sidebar{height:auto;min-height:auto;position:static;overflow:visible}.platform-nav{grid-template-columns:repeat(3,minmax(0,1fr));flex:none}.platform-footer{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}.audit-toolbar{grid-template-columns:1fr}.ops-topbar{flex-direction:column;align-items:flex-start}}@media(max-width:680px){.ops-main{padding:18px}.platform-nav,.platform-footer{grid-template-columns:1fr}.data-table{min-width:900px}.audit-panel{overflow:auto}}
+    body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}.platform-layout{grid-template-columns:232px minmax(0,1fr);align-items:start}.platform-sidebar{position:sticky;top:0;align-self:start;height:100vh;min-height:0;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.98),var(--sidebar) 100%)}.platform-nav{flex:1;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:min-content}.platform-nav a,.sidebar-action,.btn{transition:background .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease}.platform-nav a:hover,.sidebar-action:hover,.btn:hover{transform:translateY(-1px)}.ops-main{min-height:100vh}.data-table th{color:var(--text);background:linear-gradient(180deg,var(--surface-2),var(--sidebar-2))}@media(max-width:980px){.platform-layout{grid-template-columns:1fr}.platform-sidebar{position:static;height:auto;min-height:auto;overflow:visible}.platform-nav{flex:none;overflow:visible}}
+  </style>
+  <link rel="stylesheet" href="/ops-assets/css/platform-unified.css?v={{ version }}">
+</head>
+<body class="platform-layout" data-platform-shell>
+  <aside class="platform-sidebar">
+    <a class="platform-brand" href="/">
+      <img class="brand-logo ops-logo-mark" src="/ops-assets/img/lippi-ops-logo.png?v={{ version }}" alt="Lippi Ops">
+      <span>Lippi Ops</span>
+    </a>
+    <nav class="platform-nav" aria-label="平台导航">
+      <a href="/"><span class="nav-dot"></span>总览</a>
+      {% for module in modules %}
+      {% if module.key == "pulse" %}
+      <a href="/pulse/"><span class="nav-dot"></span>{{ module.name }}</a>
+      {% elif module.key == "vcheck" %}
+      <a href="/vcheck/"><span class="nav-dot"></span>{{ module.name }}</a>
+      {% else %}
+      <a href="{{ module.path }}"><span class="nav-dot"></span>{{ module.name }}</a>
+      {% endif %}
+      {% endfor %}
+    </nav>
+    <div class="platform-footer">
+      <div class="platform-user">
+        <strong data-platform-user>{{ user.username }}</strong>
+        <span data-platform-role>{{ display_role }}</span>
+      </div>
+      <button class="sidebar-action" type="button" data-audit-panel-action="users">用户管理</button>
+      <a class="sidebar-action active" href="/audit" data-ops-action="audit">审计日志</a>
+      <button class="sidebar-action" type="button" data-audit-panel-action="settings">系统设置</button>
+      <button class="sidebar-action" type="button" data-audit-panel-action="about">关于</button>
+      <button id="logoutBtn" class="sidebar-action primary" type="button" data-ops-action="logout">退出登录</button>
+    </div>
+  </aside>
+
+  <main class="ops-main">
+    <header class="ops-topbar module-topbar" data-platform-page-header>
+      <div class="page-heading">
+        <p class="module-kicker" data-platform-kicker>Lippi Ops {{ version }}</p>
+        <h1 class="page-title" data-platform-title>审计日志</h1>
+      </div>
+      <time id="systemClock" data-platform-clock>--</time>
+    </header>
+
+    <section class="audit-toolbar" aria-label="审计筛选">
+      <label>功能模块<select id="auditModuleFilter"><option value="">全部模块</option><option value="Ops">Ops</option><option value="Lippi Pulse">Lippi Pulse</option><option value="Lippi vCheck">Lippi vCheck</option></select></label>
+      <label>关键字<input id="auditKeywordFilter" placeholder="账号、操作、对象、详情或 IP"></label>
+      <button id="refreshAuditLogsBtn" class="btn primary" type="button">刷新日志</button>
+    </section>
+
+    <section class="audit-panel">
+      <div class="audit-panel-head">
+        <div>
+          <h2>平台审计列表</h2>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead><tr><th>时间</th><th>账号</th><th>模块</th><th>操作</th><th>对象</th><th>详情</th><th>来源 IP</th></tr></thead>
+        <tbody id="opsAuditRows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+  <script src="/ops-assets/js/platform-panel.js?v={{ version }}"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const clock = $("systemClock");
+    const auditPanelLabels = { users: "用户管理", settings: "系统设置", about: "关于" };
+
+    function applyOpsTheme(theme) {
+      const legacy = { paper: "warm", ocean: "blue", graphite: "dark", premium: "dark", light: "clear" };
+      const allowed = new Set(["clear", "cloud", "blue", "green", "warm", "dark"]);
+      const next = allowed.has(theme) ? theme : (legacy[theme] || "clear");
+      document.documentElement.dataset.theme = next;
+      localStorage.setItem("lippi-ops-theme", next);
+      localStorage.setItem("lippiTheme", next);
+      localStorage.setItem("lippipulse-theme", next);
+    }
+
+    async function apiJson(path, options = {}) {
+      const headers = options.body instanceof FormData ? {} : { "Content-Type": "application/json" };
+      const response = await fetch(path, { ...options, headers: { ...headers, ...(options.headers || {}) } });
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json") ? await response.json() : {};
+      if (response.status === 401) {
+        window.location.href = "/login";
+        return null;
+      }
+      if (!response.ok) {
+        toast(data.error || `请求失败 ${response.status}`, "error");
+        return null;
+      }
+      return data;
+    }
+
+    async function syncTheme() {
+      const localTheme = localStorage.getItem("lippi-ops-theme");
+      if (localTheme) applyOpsTheme(localTheme);
+      const data = await apiJson("/api/core/settings");
+      if (data && data.settings) applyOpsTheme(data.settings.ui_theme || localTheme || "clear");
+    }
+
+    function ensureAuditPanelOverlay() {
+      let overlay = document.getElementById("platformPanelOverlay");
+      if (overlay) return overlay;
+      overlay = document.createElement("div");
+      overlay.id = "platformPanelOverlay";
+      overlay.className = "platform-panel-overlay";
+      document.body.appendChild(overlay);
+      overlay.addEventListener("click", (event) => {
+        if (event.target === overlay) closeAuditPlatformPanel();
+      });
+      return overlay;
+    }
+
+    function currentAuditVersion() {
+      const node = document.querySelector("script[src*='?v='],link[href*='?v=']");
+      const source = node ? (node.getAttribute("src") || node.getAttribute("href") || "") : "";
+      const match = source.match(/[?&]v=([^&]+)/);
+      return match ? decodeURIComponent(match[1]) : "{{ version }}";
+    }
+
+    function openAuditSidePanel(action) {
+      const overlay = ensureAuditPanelOverlay();
+      overlay.className = "platform-panel-overlay platform-panel-side active";
+      overlay.innerHTML = `
+        <section class="platform-panel-card platform-panel-side-card" role="dialog" aria-modal="true" aria-label="${auditPanelLabels[action]}">
+          <iframe class="platform-panel-frame" title="${auditPanelLabels[action]}" src="/?ops_panel=${encodeURIComponent(action)}#${encodeURIComponent(action)}"></iframe>
+        </section>
+      `;
+    }
+
+    function openAuditAboutPanel() {
+      const overlay = ensureAuditPanelOverlay();
+      overlay.className = "platform-panel-overlay platform-panel-about active";
+      overlay.innerHTML = `
+        <section class="platform-about-card" role="dialog" aria-modal="true" aria-labelledby="platformAboutTitle">
+          <div class="platform-about-head">
+            <h2 id="platformAboutTitle">关于</h2>
+            <button class="platform-panel-close" type="button" data-platform-panel-close>关闭</button>
+          </div>
+          <div class="platform-about-lines">
+            <p><span>产品：</span><strong>Lippi Ops</strong></p>
+            <p><span>版本：</span><strong>${esc(currentAuditVersion())}</strong></p>
+            <p><span>支持联系：</span><strong>Lippi</strong></p>
+          </div>
+        </section>
+      `;
+      overlay.querySelector("[data-platform-panel-close]").addEventListener("click", closeAuditPlatformPanel);
+    }
+
+    function openAuditPlatformAction(action) {
+      if (!auditPanelLabels[action]) return false;
+      if (window.LippiOpsPlatformPanel && typeof window.LippiOpsPlatformPanel.open === "function") {
+        try {
+          if (window.LippiOpsPlatformPanel.open(action)) return true;
+        } catch (error) {
+          console.warn("platform panel fallback", error);
+        }
+      }
+      if (action === "about") openAuditAboutPanel();
+      else openAuditSidePanel(action);
+      return true;
+    }
+
+    function closeAuditPlatformPanel() {
+      if (window.LippiOpsPlatformPanel && typeof window.LippiOpsPlatformPanel.close === "function") {
+        try { window.LippiOpsPlatformPanel.close(); } catch (error) { console.warn("platform panel close fallback", error); }
+      }
+      const overlay = document.getElementById("platformPanelOverlay");
+      if (!overlay) return;
+      overlay.classList.remove("active");
+      overlay.querySelectorAll("iframe").forEach((frame) => {
+        frame.src = "about:blank";
+      });
+    }
+
+    async function loadAuditLogs() {
+      const rows = $("opsAuditRows");
+      rows.innerHTML = '<tr><td colspan="7" class="hint" style="padding:28px;text-align:center;">加载中...</td></tr>';
+      const module = encodeURIComponent($("auditModuleFilter").value || "");
+      const keyword = encodeURIComponent($("auditKeywordFilter").value || "");
+      const data = await apiJson(`/api/core/audit-logs?limit=300&module=${module}&keyword=${keyword}`);
+      if (!data) return;
+      if (!data.logs.length) {
+        rows.innerHTML = '<tr><td colspan="7" class="hint" style="padding:28px;text-align:center;">暂无审计日志</td></tr>';
+        return;
+      }
+      rows.innerHTML = data.logs.map((row) => `
+        <tr>
+          <td>${esc(formatAuditTime(row.created_at))}</td>
+          <td><strong>${esc(row.username)}</strong><div class="hint">${esc(row.role || "-")}</div></td>
+          <td>${esc(row.module)}</td>
+          <td>${esc(row.action)}</td>
+          <td>${esc(row.target || "-")}</td>
+          <td>${esc(row.detail || "-")}</td>
+          <td>${esc(row.ip || "-")}</td>
+        </tr>
+      `).join("");
+    }
+
+    function formatAuditTime(value) {
+      if (!value) return "-";
+      const parsed = new Date(value);
+      if (Number.isNaN(parsed.getTime())) return value;
+      return new Intl.DateTimeFormat("zh-CN", {
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      }).format(parsed).replaceAll("/", "-");
+    }
+
+    function renderClock() {
+      const now = new Date();
+      clock.textContent = new Intl.DateTimeFormat("zh-CN", {
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      }).format(now).replaceAll("/", "-");
+    }
+
+    function toast(message, type = "ok") {
+      const item = document.createElement("div");
+      item.className = `toast ${type}`;
+      item.textContent = message;
+      $("toastHost").appendChild(item);
+      setTimeout(() => item.remove(), 3600);
+    }
+
+    function esc(value) {
+      return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+    }
+
+    $("refreshAuditLogsBtn").addEventListener("click", loadAuditLogs);
+    $("auditKeywordFilter").addEventListener("keydown", (event) => { if (event.key === "Enter") loadAuditLogs(); });
+    $("auditModuleFilter").addEventListener("change", loadAuditLogs);
+    document.querySelectorAll("[data-audit-panel-action]").forEach((trigger) => {
+      trigger.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openAuditPlatformAction(trigger.dataset.auditPanelAction || "");
+      });
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeAuditPlatformPanel();
+    });
+    $("logoutBtn").addEventListener("click", async () => {
+      await fetch("/api/core/logout", { method: "POST" });
+      window.location.href = "/login";
+    });
+
+    applyOpsTheme(localStorage.getItem("lippi-ops-theme") || "clear");
+    syncTheme();
+    loadAuditLogs();
+    renderClock();
+    setInterval(renderClock, 1000);
+  </script>
+</body>
+</html>
+

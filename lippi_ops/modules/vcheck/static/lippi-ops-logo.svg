@@ -1,0 +1,52 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="shell" x1="60" y1="42" x2="452" y2="470" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#172A48"/>
+      <stop offset=".46" stop-color="#071527"/>
+      <stop offset="1" stop-color="#020817"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="82" y1="70" x2="438" y2="452" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D9E8FF"/>
+      <stop offset=".22" stop-color="#4FB7FF"/>
+      <stop offset=".55" stop-color="#065DFF"/>
+      <stop offset=".78" stop-color="#12D9FF"/>
+      <stop offset="1" stop-color="#B9D6FF"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="154" y1="142" x2="360" y2="374" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8FBFF"/>
+      <stop offset=".26" stop-color="#8CCBFF"/>
+      <stop offset=".45" stop-color="#05B7FF"/>
+      <stop offset=".7" stop-color="#0D56FF"/>
+      <stop offset="1" stop-color="#F8FBFF"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.000 0 0 0 0 0.420 0 0 0 0 1.000 0 0 0 .72 0"/>
+      <feBlend in="SourceGraphic"/>
+    </filter>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="url(#shell)"/>
+  <rect x="39" y="39" width="434" height="434" rx="82" stroke="url(#rim)" stroke-width="12"/>
+  <rect x="61" y="61" width="390" height="390" rx="62" stroke="#1D3762" stroke-width="2"/>
+  <path d="M90 358c72-11 120-43 150-96 23-40 52-76 94-101-23 54-53 111-90 170 45-7 94-19 148-38-31 38-88 68-171 91-44 12-86 20-131 24v-50Z" fill="#051B36" opacity=".86"/>
+  <g filter="url(#glow)">
+    <path d="M154 346 276 116h82L248 316h134l-34 52H156l-2-22Z" fill="url(#blade)"/>
+    <path d="M153 346 269 116h34L188 346h-35Z" fill="#F9FBFF" opacity=".92"/>
+    <path d="M220 371 356 260h-94l26-48h148L309 371h-89Z" fill="url(#blade)"/>
+    <path d="M252 334h79l-42 37h-83l46-37Z" fill="#00D9FF"/>
+  </g>
+  <g opacity=".55" stroke="#1D8BFF" stroke-width="2" stroke-linecap="round">
+    <path d="M108 175h58l26-26h38"/>
+    <path d="M318 122h74"/>
+    <path d="M360 157h54l20 20"/>
+    <path d="M94 277h76"/>
+    <path d="M342 407h84"/>
+    <circle cx="233" cy="149" r="5"/>
+    <circle cx="416" cy="177" r="5"/>
+    <circle cx="170" cy="277" r="5"/>
+  </g>
+  <text x="256" y="430" text-anchor="middle" fill="#DCEBFF" font-family="Segoe UI, Arial, sans-serif" font-size="38" font-weight="800" letter-spacing="7">LIPPI OPS</text>
+  <rect x="165" y="449" width="74" height="5" rx="2.5" fill="#0DB8FF"/>
+  <circle cx="256" cy="451.5" r="5.5" fill="#17D9FF"/>
+  <rect x="273" y="449" width="74" height="5" rx="2.5" fill="#0D56FF"/>
+</svg>

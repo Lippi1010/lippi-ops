@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="clear">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>资产运营中心</title>
+  <script>
+    (() => {
+      const legacy = { paper: "warm", ocean: "blue", graphite: "dark", premium: "dark", light: "clear" };
+      const allowed = new Set(["clear", "cloud", "blue", "green", "warm", "dark"]);
+      const saved = localStorage.getItem("lippi-ops-theme") || localStorage.getItem("lippiTheme") || "clear";
+      const next = allowed.has(saved) ? saved : (legacy[saved] || "clear");
+      document.documentElement.dataset.theme = next;
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=3.1.3">
+  <link rel="stylesheet" href="platform-panel.css?v=3.1.3">
+  <link rel="stylesheet" href="/ops-assets/css/platform-unified.css?v=3.1.3">
+</head>
+<body>
+  <div id="appView" class="platform-layout hidden" data-platform-shell>
+    <aside class="platform-sidebar">
+      <a class="platform-brand" href="/">
+        <img class="brand-logo ops-logo-mark" src="/ops-assets/img/lippi-ops-logo.png?v=1" alt="Lippi Ops">
+        <span>Lippi Ops</span>
+      </a>
+      <nav class="platform-nav" aria-label="平台导航">
+        <a href="/"><span class="nav-dot"></span>总览</a>
+        <a href="/pulse/"><span class="nav-dot"></span>Lippi Pulse</a>
+        <a href="/vcheck/"><span class="nav-dot"></span>Lippi vCheck</a>
+        <a class="active" href="/cmdb/"><span class="nav-dot"></span>Lippi CMDB</a>
+        <a href="/iam/"><span class="nav-dot"></span>Lippi IAM</a>
+      </nav>
+      <div class="platform-footer">
+        <div class="platform-user">
+          <strong id="footerUser" data-platform-user>--</strong>
+          <span id="footerRole" data-platform-role>--</span>
+        </div>
+        <a class="sidebar-action" data-write-only data-ops-action="users" href="#users">用户管理</a>
+        <a class="sidebar-action" data-write-only data-ops-action="audit" href="/audit">审计日志</a>
+        <a class="sidebar-action" data-write-only data-ops-action="settings" href="#settings">系统设置</a>
+        <a class="sidebar-action" data-ops-action="about" href="#about">关于</a>
+        <button id="logoutBtn" class="sidebar-action primary" type="button">退出登录</button>
+      </div>
+    </aside>
+
+    <main class="main-content module-workspace">
+      <header class="module-topbar" data-platform-page-header>
+        <div class="page-heading">
+          <span class="module-kicker" data-platform-kicker>Lippi Ops / 资产运营</span>
+          <h1 id="pageTitle" class="page-title" data-platform-title>资产运营中心</h1>
+        </div>
+        <div class="top-actions">
+          <input id="yearInput" class="year-input" type="number" min="2000" max="2100">
+          <span id="systemClock" class="clock" data-platform-clock>--</span>
+        </div>
+      </header>
+
+      <nav class="module-tabs" aria-label="资产运营中心导航">
+        <button class="nav-item active" type="button" data-view="overview">资产运营中心</button>
+        <button class="nav-item" type="button" data-view="assets">资产台账</button>
+        <button class="nav-item" type="button" data-view="virtuals">虚拟机清单</button>
+        <button class="nav-item" type="button" data-view="relations">资源关系</button>
+        <button class="nav-item" type="button" data-view="costs">维保费用</button>
+        <button class="nav-item" type="button" data-view="imports" data-write-only>数据导入</button>
+        <button class="nav-item" type="button" data-view="categories" data-write-only>分类管理</button>
+        <button class="nav-item" type="button" data-view="settings" data-write-only>基础配置</button>
+      </nav>
+
+      <section class="page-content">
+        <section id="overviewView" class="view">
+          <div class="metric-grid">
+            <article class="metric"><span>物理机</span><strong id="mPhysical">0</strong></article>
+            <article class="metric"><span>宿主机</span><strong id="mHost">0</strong></article>
+            <article class="metric"><span>存储</span><strong id="mStorage">0</strong></article>
+            <article class="metric"><span>虚拟机</span><strong id="mVm">0</strong></article>
+            <article class="metric"><span>NAS</span><strong id="mNas">0</strong></article>
+            <article class="metric accent"><span>年度维保池</span><strong id="mPool">0</strong></article>
+          </div>
+          <div class="two-col">
+            <section class="panel">
+              <div class="panel-head">
+                <h2>部门费用</h2>
+                <button class="btn" type="button" data-jump="costs">查看明细</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>部门</th><th>物理机</th><th>宿主机</th><th>专用存储</th><th>虚拟机</th><th>存储</th><th>合计</th></tr></thead>
+                  <tbody id="overviewDepartmentRows"></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head">
+                <h2>费用池</h2>
+              </div>
+              <div class="pool-list">
+                <div><span>纳入分账费用<small>物理机 / 宿主机 / 存储</small></span><strong id="poolSource">0</strong></div>
+                <div><span>物理机直接费用</span><strong id="poolPhysical">0</strong></div>
+                <div><span>宿主机直接费用</span><strong id="poolHostDirect">0</strong></div>
+                <div><span>宿主机待归属费用</span><strong id="poolHostUnassigned">0</strong></div>
+                <div><span>专用存储直接费用</span><strong id="poolStorageDirect">0</strong></div>
+                <div><span>宿主机集群费用</span><strong id="poolCluster">0</strong></div>
+                <div><span>专业存储费用</span><strong id="poolStorage">0</strong></div>
+                <div><span>已归属资产费用</span><strong id="poolAllocated">0</strong></div>
+                <div class="pool-pending"><span>待处理费用<small id="poolUnallocatedHint">未自动归属的集群或存储费用</small></span><strong id="poolUnallocated">0</strong></div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="assetsView" class="view hidden">
+          <div class="toolbar">
+            <select id="assetTypeFilter">
+              <option value="">全部分组</option>
+              <option value="physical">物理机</option>
+              <option value="host">宿主机</option>
+              <option value="storage">存储</option>
+              <option value="nas">NAS</option>
+            </select>
+            <input id="assetSearch" placeholder="搜索名称、设备SN号、部门、IP、集群">
+            <button id="refreshAssetsBtn" class="btn" type="button">刷新</button>
+            <button id="selectAllAssetsBtn" class="btn" type="button">全选当前结果</button>
+            <button id="clearAssetSelectionBtn" class="btn" type="button">清空选择</button>
+            <button id="downloadSelectedAssetsBtn" class="btn" type="button">下载选中</button>
+            <button id="downloadAllAssetsBtn" class="btn" type="button">下载全部</button>
+            <button id="deleteSelectedAssetsBtn" class="btn danger hidden" type="button" data-write-only>删除选中</button>
+            <button id="newAssetBtn" class="btn primary" type="button" data-write-only>新建资产</button>
+          </div>
+          <div class="filter-bar">
+            <label>部门<select id="assetDepartmentFilter"><option value="">全部部门</option></select></label>
+            <label>集群<select id="assetClusterFilter"><option value="">全部集群</option></select></label>
+            <label>维保<select id="assetCostFilter"><option value="">全部费用</option><option value="with">有年维保</option><option value="without">无年维保</option></select></label>
+            <label>数据完整性<select id="assetQualityFilter"><option value="">全部数据</option><option value="missing_sn">缺 SN</option><option value="missing_ip">缺管理 IP</option><option value="missing_department">缺部门</option><option value="missing_cluster">缺集群</option></select></label>
+            <button id="clearAssetFiltersBtn" class="btn" type="button">清空筛选</button>
+          </div>
+          <div id="assetBulkBar" class="bulk-bar hidden" data-write-only>
+            <strong><span id="assetSelectedCount">0</span> 项已选</strong>
+            <label>部门<select data-bulk-field="department" data-option-kind="departments" data-placeholder="不修改" data-clear-label="清空部门"><option value="">不修改</option></select></label>
+            <label>集群<select data-bulk-field="cluster_name" data-option-kind="clusters" data-placeholder="不修改" data-clear-label="清空集群"><option value="">不修改</option></select></label>
+            <label>年维保费用<input data-bulk-field="annual_maintenance_cost" type="number" step="0.01" placeholder="填写后批量设置"></label>
+            <button id="applyAssetBulkBtn" class="btn primary" type="button">应用批量配置</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th data-write-only><input id="assetSelectPage" type="checkbox" aria-label="选择当前页资产"></th><th data-sort="asset_type_label">分组</th><th data-sort="name">名称</th><th data-sort="serial_number">设备SN号</th><th data-sort="model">型号</th><th data-sort="management_ip">管理IP</th><th data-sort="location">位置</th><th data-sort="department">部门</th><th data-sort="cluster_name">集群</th><th data-sort="annual_maintenance_cost">年维保</th><th data-write-only>操作</th></tr>
+              </thead>
+              <tbody id="assetRows"></tbody>
+            </table>
+          </div>
+          <div class="candidate-pager">
+            <span id="assetPageInfo">共 0 条</span>
+            <select id="assetPageSize"><option value="20">20 条/页</option><option value="50">50 条/页</option><option value="100" selected>100 条/页</option></select>
+            <button id="assetPrevPageBtn" class="btn" type="button">上一页</button>
+            <span id="assetPageLabel">1 / 1</span>
+            <button id="assetNextPageBtn" class="btn" type="button">下一页</button>
+          </div>
+        </section>
+
+        <section id="virtualsView" class="view hidden">
+          <div class="toolbar">
+            <input id="vmSearch" placeholder="搜索虚拟机、IP、集群、vCenter、Datastore">
+            <button id="refreshVmsBtn" class="btn" type="button">刷新</button>
+            <button id="selectAllVmsBtn" class="btn" type="button">全选当前结果</button>
+            <button id="clearVmSelectionBtn" class="btn" type="button">清空选择</button>
+            <button id="downloadSelectedVmsBtn" class="btn" type="button">下载选中</button>
+            <button id="downloadAllVmsBtn" class="btn" type="button">下载全部</button>
+            <button id="deleteSelectedVmsBtn" class="btn danger hidden" type="button" data-write-only>删除选中</button>
+          </div>
+          <div class="filter-bar">
+            <label>vCenter<select id="vmVcenterFilter"><option value="">全部 vCenter</option></select></label>
+            <label>集群<select id="vmClusterFilter"><option value="">全部集群</option></select></label>
+            <label>部门<select id="vmDepartmentFilter"><option value="">全部部门</option></select></label>
+            <label>发现状态<select id="vmDiscoveryFilter"><option value="">全部状态</option><option value="seen">已发现</option><option value="missing">vCenter 未发现</option><option value="unknown">未检查</option><option value="manual">手工维护</option></select></label>
+            <label>成本状态<select id="vmCostFilter"><option value="">全部成本</option><option value="with">有维保价格</option><option value="without">无维保价格</option><option value="shared_unconfigured">公共未配置分摊</option></select></label>
+            <button id="clearVmFiltersBtn" class="btn" type="button">清空筛选</button>
+          </div>
+          <div id="vmBulkBar" class="bulk-bar hidden" data-write-only>
+            <strong><span id="vmSelectedCount">0</span> 台 VM 已选</strong>
+            <label>部门<select data-vm-bulk-field="department" data-option-kind="departments" data-placeholder="不修改" data-clear-label="清空部门"><option value="">不修改</option></select></label>
+            <label>集群<select data-vm-bulk-field="cluster_name" data-option-kind="clusters" data-placeholder="不修改" data-clear-label="清空集群"><option value="">不修改</option></select></label>
+            <button id="applyVmBulkBtn" class="btn primary" type="button">应用到选中 VM</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table vm-table">
+              <thead>
+                <tr><th data-write-only><input id="vmSelectPage" type="checkbox" aria-label="选择当前页虚拟机"></th><th data-sort="name">虚拟机</th><th data-sort="management_ip">IP</th><th data-sort="vcenter_name">vCenter</th><th data-sort="discovery_status">发现状态</th><th data-sort="cluster_name">集群</th><th data-sort="datastore_name">Datastore</th><th data-sort="resource">资源</th><th data-sort="vm_maintenance_cost">维保价格</th><th data-sort="department">部门/系统</th><th data-write-only>操作</th></tr>
+              </thead>
+              <tbody id="vmRows"></tbody>
+            </table>
+          </div>
+          <div class="candidate-pager">
+            <span id="vmPageInfo">共 0 条</span>
+            <select id="vmPageSize"><option value="20">20 条/页</option><option value="50">50 条/页</option><option value="100" selected>100 条/页</option></select>
+            <button id="vmPrevPageBtn" class="btn" type="button">上一页</button>
+            <span id="vmPageLabel">1 / 1</span>
+            <button id="vmNextPageBtn" class="btn" type="button">下一页</button>
+          </div>
+        </section>
+
+        <section id="relationsView" class="view hidden">
+          <div class="two-col">
+            <section class="panel">
+              <div class="panel-head"><h2>集群关系</h2></div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>集群</th><th>vSAN</th><th>宿主机费用</th><th>CPU分母</th><th>内存分母</th><th>vSAN分母</th></tr></thead>
+                  <tbody id="clusterRelationRows"></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="panel">
+              <div class="panel-head"><h2>公共资源关系</h2></div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>存储</th><th>维保费用</th><th>集群分配量</th><th>实际总分配</th></tr></thead>
+                  <tbody id="storageRelationRows"></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="panel span-2">
+              <div class="panel-head"><h2>Datastore 到存储设备映射</h2></div>
+              <div class="filter-bar compact-filter">
+                <label>存储类型<select id="relationDatastoreBackendFilter"><option value="">全部类型</option><option value="vsan">vSAN</option><option value="storage">专业存储</option></select></label>
+                <label>对应资源<select id="relationDatastoreTargetFilter"><option value="">全部资源</option></select></label>
+                <button id="clearRelationDatastoreFiltersBtn" class="btn" type="button">清空筛选</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Datastore</th><th>存储类型</th><th>对应存储设备</th></tr></thead>
+                  <tbody id="datastoreRelationRows"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="costsView" class="view hidden">
+          <div class="toolbar">
+            <a id="exportCostLink" class="btn" href="/cmdb/api/export/cost-report">导出费用报表</a>
+          </div>
+          <div class="filter-bar">
+            <label>部门<select id="costDepartmentFilter"><option value="">全部部门</option></select></label>
+            <label>费用列<select id="costColumnFilter"><option value="">全部费用列</option><option value="physical_cost">物理机</option><option value="host_cost">宿主机</option><option value="dedicated_storage_cost">专用存储</option><option value="vm_cost">虚拟机</option><option value="storage_cost">存储</option><option value="total_cost">合计</option></select></label>
+            <label>金额<select id="costAmountFilter"><option value="">全部金额</option><option value="nonzero">只看有费用</option><option value="unassigned">只看未归属</option></select></label>
+            <button id="clearCostFiltersBtn" class="btn" type="button">清空筛选</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>部门</th><th>物理机</th><th>宿主机</th><th>专用存储</th><th>虚拟机</th><th>存储</th><th>合计</th></tr></thead>
+              <tbody id="assetCostRows"></tbody>
+            </table>
+          </div>
+          <section class="panel cost-pending-panel">
+            <div class="panel-head">
+              <div>
+                <h2>待处理费用定位</h2>
+                <p class="panel-note">费用定位</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <div class="filter-bar compact-filter">
+                <label>来源类型<select id="pendingSourceFilter"><option value="">全部来源</option><option value="cluster">集群</option><option value="storage">存储</option><option value="host">宿主机</option><option value="vm">虚拟机</option><option value="nas">NAS</option></select></label>
+                <label>费用类型<select id="pendingCostTypeFilter"><option value="">全部费用类型</option></select></label>
+                <button id="clearPendingFiltersBtn" class="btn" type="button">清空筛选</button>
+              </div>
+              <table class="data-table">
+                <thead><tr><th>来源</th><th>费用类型</th><th>金额</th><th>原因</th><th>建议处理</th></tr></thead>
+                <tbody id="unallocatedCostRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section id="importsView" class="view hidden">
+          <div class="import-workbench">
+            <div class="import-switcher" role="tablist" aria-label="数据导入类型">
+              <button class="import-tab" type="button" data-import-section="vms">
+                <strong>导入虚拟机清单</strong>
+                <small>VM发现导入</small>
+              </button>
+              <button class="import-tab" type="button" data-import-section="assets">
+                <strong>导入资产设备</strong>
+                <small>Excel 解析资产台账设备</small>
+              </button>
+              <button class="import-tab" type="button" data-import-section="maintenance">
+                <strong>年度维保费用</strong>
+                <small>按 SN 更新当年费用</small>
+              </button>
+            </div>
+
+            <section class="panel import-section hidden" data-import-section-panel="maintenance">
+              <div class="panel-head">
+                <div>
+                  <h2>年度维保费用</h2>
+                  <span class="flow-pill">维保费用</span>
+                </div>
+                <a id="maintenanceTemplateLink" class="btn" href="/cmdb/api/templates/maintenance">下载模板</a>
+              </div>
+              <p class="panel-note">按SN更新</p>
+              <div class="import-box">
+                <input id="maintenanceImportFile" type="file" accept=".xlsx,.csv">
+                <button id="maintenanceImportBtn" class="btn primary" type="button">导入维保费用</button>
+              </div>
+            </section>
+
+            <section class="panel import-section hidden" data-import-section-panel="assets">
+              <div class="panel-head">
+                <div>
+                  <h2>导入资产设备</h2>
+                  <span class="flow-pill">资产台账</span>
+                </div>
+                <button id="pulseCandidateToggleBtn" class="btn" type="button">折叠清单</button>
+              </div>
+              <p class="panel-note">按SN导入</p>
+              <div class="import-box">
+                <a class="btn" href="/cmdb/api/templates/assets">下载模板</a>
+                <input id="assetDeviceImportFile" type="file" accept=".xlsx,.csv">
+                <button id="pulsePreviewBtn" class="btn" type="button">解析文件</button>
+                <button id="assetDeviceSelectImportableBtn" class="btn" type="button">全选可导入</button>
+                <button id="assetDeviceClearSelectionBtn" class="btn" type="button">清空选择</button>
+                <button id="pulseImportBtn" class="btn primary" type="button">确认导入</button>
+                <button id="assetDeviceAddBtn" class="btn" type="button">添加设备</button>
+              </div>
+              <div class="filter-bar compact-filter">
+                <label>状态<select id="pulseStatusFilter"><option value="">全部状态</option><option value="new">当前没有</option><option value="changed">有变更</option><option value="unchanged">已导入</option></select></label>
+                <label>分组<select id="pulseGroupFilter"><option value="">全部分组</option></select></label>
+                <label>数据<select id="pulseQualityFilter"><option value="">全部数据</option><option value="missing_sn">缺 SN</option><option value="missing_ip">缺管理 IP</option></select></label>
+                <button id="clearPulseFiltersBtn" class="btn" type="button">清空筛选</button>
+              </div>
+              <div id="pulseCandidateBody" class="candidate-body">
+                <div id="pulsePreview" class="hint"></div>
+                <div class="table-wrap compact-table">
+                  <table class="data-table">
+                    <thead><tr><th><input id="pulseSelectPage" type="checkbox" aria-label="选择当前页资产设备"></th><th>状态</th><th>设备</th><th>设备SN号</th><th>分组</th><th>IP / 集群</th><th>变更项</th></tr></thead>
+                    <tbody id="pulseDeviceRows"></tbody>
+                  </table>
+                </div>
+                <div class="candidate-pager">
+                  <span id="pulsePageInfo">共 0 条</span>
+                  <select id="pulsePageSize"><option value="20">20 条/页</option><option value="50" selected>50 条/页</option><option value="100">100 条/页</option></select>
+                  <button id="pulsePrevPageBtn" class="btn" type="button">上一页</button>
+                  <span id="pulsePageLabel">1 / 1</span>
+                  <button id="pulseNextPageBtn" class="btn" type="button">下一页</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="import-section import-vm-workspace hidden" data-import-section-panel="vms">
+              <section class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>vCenter 配置</h2>
+                    <span class="flow-pill">连接源</span>
+                  </div>
+                  <div class="import-box compact-actions">
+                    <button class="btn primary" type="submit" form="cmdbVcenterForm">保存 vCenter</button>
+                    <button id="testCmdbVcenterBtn" class="btn" type="button">测试连接</button>
+                    <button id="resetCmdbVcenterBtn" class="btn" type="button">新建 vCenter</button>
+                  </div>
+                </div>
+                <form id="cmdbVcenterForm" class="form-grid">
+                  <input type="hidden" name="id">
+                  <label>vCenter 名称<input name="name" required></label>
+                  <label>vCenter IP / 地址<input name="host" required></label>
+                  <label>账号<input name="username" required></label>
+                  <label>密码<input name="password" type="password" placeholder="编辑时留空则保留原密码"></label>
+                  <label class="check-line"><input name="verify_ssl" type="checkbox"> 校验证书</label>
+                </form>
+                <div class="table-wrap compact-table">
+                  <table class="data-table">
+                    <thead><tr><th><input id="cmdbVcenterSelectAll" type="checkbox"></th><th>vCenter</th><th>地址</th><th>账号</th><th>最近检查</th><th>操作</th></tr></thead>
+                    <tbody id="cmdbVcenterRows"></tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>导入虚拟机清单</h2>
+                  <span class="flow-pill">虚拟机清单</span>
+                </div>
+              </div>
+              <div class="candidate-toolbar">
+                <input id="vcheckVmSearch" placeholder="搜索 VM、IP、集群、Host、Datastore">
+                <div class="candidate-actions">
+                  <button id="vcheckSyncBtn" class="btn" type="button">检查选中 vCenter</button>
+                  <button id="discoverAllClustersBtn" class="btn" type="button">检查全部 vCenter</button>
+                  <button id="vcheckSelectAllBtn" class="btn" type="button">全选候选</button>
+                  <button id="vcheckImportBtn" class="btn primary" type="button">导入选中虚拟机</button>
+                  <button id="vcheckCandidateToggleBtn" class="btn" type="button">折叠候选</button>
+                </div>
+              </div>
+              <div class="filter-bar compact-filter">
+                <label>状态<select id="vcheckStatusFilter"><option value="">全部状态</option><option value="pending">未导入</option><option value="imported">已导入</option><option value="missing">vCenter 未发现</option></select></label>
+                <label>vCenter<select id="vcheckVcenterFilter"><option value="">全部 vCenter</option></select></label>
+                <label>集群<select id="vcheckClusterFilter"><option value="">全部集群</option></select></label>
+                <label>IP<select id="vcheckIpFilter"><option value="">全部 IP</option><option value="missing">IP 为空</option><option value="present">IP 已获取</option></select></label>
+                <button id="clearVcheckFiltersBtn" class="btn" type="button">清空筛选</button>
+              </div>
+              <div id="vcheckCandidateBody" class="candidate-body">
+                <div id="vcheckVmHint" class="hint"></div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead><tr><th><input id="vcheckVmSelectPage" type="checkbox"></th><th>虚拟机</th><th>IP</th><th>vCenter</th><th>集群</th><th>Host</th><th>Datastore</th><th>资源</th><th>导入状态</th></tr></thead>
+                    <tbody id="vcheckVmRows"></tbody>
+                  </table>
+                </div>
+                <div class="candidate-pager">
+                  <span id="vcheckPageInfo">共 0 条</span>
+                  <select id="vcheckPageSize"><option value="20">20 条/页</option><option value="50" selected>50 条/页</option><option value="100">100 条/页</option></select>
+                  <button id="vcheckPrevPageBtn" class="btn" type="button">上一页</button>
+                  <span id="vcheckPageLabel">1 / 1</span>
+                  <button id="vcheckNextPageBtn" class="btn" type="button">下一页</button>
+                </div>
+              </div>
+            </section>
+            </section>
+          </div>
+        </section>
+
+        <section id="categoriesView" class="view hidden">
+          <div class="category-grid">
+            <section class="panel category-panel" data-category-card="asset_groups">
+              <div class="panel-head">
+                <div><h2>资产分组</h2><p>同步给 Pulse 的设备分组，CMDB 资产台账也使用同一组名称。</p></div>
+                <button class="btn primary" type="button" data-add-category="asset_groups">新增分组</button>
+              </div>
+              <div class="category-list" id="categoryAssetGroups"></div>
+            </section>
+            <section class="panel category-panel" data-category-card="departments">
+              <div class="panel-head">
+                <div><h2>部门</h2><p>归属维护</p></div>
+                <button class="btn primary" type="button" data-add-category="departments">新增部门</button>
+              </div>
+              <div class="category-list" id="categoryDepartments"></div>
+            </section>
+            <section class="panel category-panel" data-category-card="locations">
+              <div class="panel-head">
+                <div><h2>位置</h2><p>机房、区域、办公室等设备位置，Pulse 下拉框直接读取。</p></div>
+                <button class="btn primary" type="button" data-add-category="locations">新增位置</button>
+              </div>
+              <div class="category-list" id="categoryLocations"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="settingsView" class="view hidden">
+          <div class="two-col">
+            <section class="panel">
+              <div class="panel-head"><h2>集群属性</h2></div>
+              <form id="clusterForm" class="form-grid">
+                <input type="hidden" name="id">
+                <label>集群名称<input name="name" required></label>
+                <label class="check-line"><input name="has_vsan" type="checkbox"> 启用 vSAN</label>
+                <label>CPU 分摊占比<input name="cpu_weight" type="number" step="0.01" value="40"></label>
+                <label>内存分摊占比<input name="memory_weight" type="number" step="0.01" value="60"></label>
+                <label>vSAN 分摊占比<input name="vsan_weight" type="number" step="0.01" value="0"></label>
+                <label class="span-2">集群宿主机<select name="host_asset_ids" multiple size="8"></select></label>
+                <div class="form-actions span-2">
+                  <button class="btn primary" type="submit">保存集群</button>
+                  <button id="resetClusterFormBtn" class="btn" type="button">新建集群</button>
+                </div>
+              </form>
+              <div id="clusterChips" class="config-list"></div>
+            </section>
+            <section class="panel span-2">
+              <div class="panel-head"><h2>Datastore 映射</h2></div>
+              <form id="datastoreForm" class="form-grid">
+                <input type="hidden" name="id">
+                <label>存储类型<select name="storage_backend"><option value="storage">专业存储</option><option value="vsan">vSAN</option></select></label>
+                <label id="datastoreTargetLabel">对应存储设备<select name="storage_target" required><option value="">未选择</option></select></label>
+                <label class="span-2">Datastore 存储卷<select name="datastore_keys" multiple size="10"></select></label>
+                <div class="datastore-tools span-2">
+                  <span id="datastoreSelectionMeta" class="hint">已选 0 个存储卷</span>
+                  <button id="selectAllDatastoreOptionsBtn" class="btn" type="button">全选存储卷</button>
+                  <button id="clearDatastoreOptionsBtn" class="btn" type="button">清空存储卷</button>
+                </div>
+                <div class="form-actions span-2">
+                  <button class="btn primary" type="submit">保存映射</button>
+                  <button id="resetDatastoreFormBtn" class="btn" type="button">新建映射</button>
+                </div>
+              </form>
+              <div id="datastoreChips" class="config-list"></div>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="assetModal" class="modal hidden" aria-hidden="true">
+    <form id="assetForm" class="modal-card">
+      <div class="modal-head">
+        <h2 id="assetModalTitle">新建资产</h2>
+        <button class="icon-button" type="button" data-close-modal>×</button>
+      </div>
+      <input type="hidden" name="id">
+      <div class="form-grid">
+        <label>分组<select name="asset_type" required>
+          <option value="physical">物理机</option>
+          <option value="host">宿主机</option>
+          <option value="storage">存储</option>
+          <option value="vm">虚拟机</option>
+          <option value="nas">NAS</option>
+        </select></label>
+        <label>名称<input name="name" required></label>
+        <label>所属部门<select name="department" data-option-kind="departments"><option value="">未归属</option></select></label>
+        <label>型号<input name="model"></label>
+        <label>设备SN号<input name="serial_number"></label>
+        <label>管理IP<input name="management_ip"></label>
+        <label>位置<input name="location"></label>
+        <label>所属集群<select name="cluster_name" data-option-kind="clusters"><option value="">未选择</option></select></label>
+        <label>年维保费用<input name="annual_maintenance_cost" type="number" step="0.01"></label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="button" data-close-modal>取消</button>
+        <button class="btn primary" type="submit">保存</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="costShareModal" class="modal hidden" aria-hidden="true">
+    <form id="costShareForm" class="modal-card compact-modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="costShareTitle">VM 成本分摊</h2>
+          <p id="costShareHint" class="modal-note">仅部门为公共的虚拟机启用，分摊比例合计必须为 100%。</p>
+        </div>
+        <button class="icon-button" type="button" data-close-share-modal>×</button>
+      </div>
+      <input type="hidden" name="asset_id">
+      <div id="costShareRows" class="share-rows"></div>
+      <div class="share-summary">
+        <button id="addCostShareRowBtn" class="btn" type="button">新增分摊部门</button>
+        <strong id="costShareTotal">合计 0%</strong>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="button" data-close-share-modal>取消</button>
+        <button class="btn primary" type="submit">保存分摊</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="vmCostModal" class="modal hidden" aria-hidden="true">
+    <div class="modal-card compact-modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="vmCostTitle">VM 维保费用明细</h2>
+          <p id="vmCostHint" class="modal-note">费用拆分</p>
+        </div>
+        <button class="icon-button" type="button" data-close-vm-cost-modal>×</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>项目</th><th>金额</th><th>说明</th></tr></thead>
+          <tbody id="vmCostRows"></tbody>
+        </table>
+      </div>
+      <div class="modal-actions">
+        <button class="btn primary" type="button" data-close-vm-cost-modal>知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="categoryModal" class="modal hidden" aria-hidden="true">
+    <form id="categoryForm" class="modal-card compact-modal">
+      <div class="modal-head">
+        <h2 id="categoryModalTitle">维护分类</h2>
+        <button class="icon-button" type="button" data-close-category-modal>×</button>
+      </div>
+      <input type="hidden" name="id">
+      <input type="hidden" name="category_type">
+      <div class="form-grid">
+        <label>名称<input name="name" required></label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="button" data-close-category-modal>取消</button>
+        <button class="btn primary" type="submit">保存</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toastHost" class="toast-host"></div>
+  <script src="platform-panel.js?v=3.1.3"></script>
+  <script src="app.js?v=3.1.3"></script>
+</body>
+</html>

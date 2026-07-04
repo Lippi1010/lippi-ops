@@ -1,0 +1,1317 @@
+{% extends "base.html" %}
+
+{% block title %}设备管理{% endblock %}
+{% block page_title %}设备管理{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .bulk-bar {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 16px;
+        margin-bottom: 16px;
+        border-radius: 12px;
+        background: rgba(59,130,246,0.12);
+        border: 1px solid rgba(59,130,246,0.22);
+    }
+    .detail-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+    }
+    @media (max-width: 1000px) {
+        .detail-grid { grid-template-columns: 1fr; }
+    }
+    .mini-card {
+        padding: 14px;
+        border-radius: 12px;
+        border: 1px solid var(--border-light);
+        background: rgba(255,255,255,0.03);
+    }
+    .sortable-head {
+        user-select: none;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .sortable-head:hover {
+        color: var(--accent-blue);
+    }
+    .sort-indicator {
+        display: inline-block;
+        min-width: 14px;
+        margin-left: 6px;
+        color: var(--text-muted);
+        font-size: 11px;
+    }
+    .modal-overlay.active .modal {
+        display: flex;
+    }
+    .toolbar { align-items: center; }
+    .table-toolbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .device-table-wrap {
+        flex: 1 1 auto;
+        min-height: 260px;
+        max-height: calc(100vh - 390px);
+        width: 100%;
+        overflow: auto;
+        overscroll-behavior: contain;
+        border: 1px solid var(--border-light);
+        border-radius: 12px;
+    }
+    .pagination-bar {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--border-light);
+        color: var(--text-muted);
+        font-size: 12px;
+    }
+    .pagination-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .pagination-actions .btn[disabled] {
+        opacity: .46;
+        cursor: not-allowed;
+    }
+    .list-top-controls {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 0 12px;
+        flex-wrap: wrap;
+    }
+    .top-pagination-actions {
+        margin-left: auto;
+    }
+    .device-table-wrap.collapsed-list {
+        display: none;
+    }
+    .device-table-wrap .data-table {
+        min-width: 1180px;
+    }
+    .device-table-wrap .data-table thead th {
+        background: var(--bg-card);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+    <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" class="form-input" id="search-input" placeholder="搜索设备名称、IP 或设备SN号" oninput="setFilterDirty()">
+    </div>
+    <select class="form-select" style="width:130px;" id="filter-type" onchange="setFilterDirty()">
+        <option value="">全部类型</option>
+        <option value="icmp">ICMP</option>
+        <option value="idrac">iDRAC</option>
+        <option value="trap">存储 Trap</option>
+    </select>
+    <select class="form-select" style="width:130px;" id="filter-status" onchange="setFilterDirty()">
+        <option value="">全部状态</option>
+        <option value="online">在线</option>
+        <option value="offline">离线</option>
+        <option value="warning">告警</option>
+        <option value="critical">严重</option>
+        <option value="unknown">未知</option>
+    </select>
+    <select class="form-select" style="width:140px;" id="filter-group" onchange="setFilterDirty()">
+        <option value="">全部分组</option>
+    </select>
+    <select class="form-select" style="width:140px;" id="filter-department" onchange="setFilterDirty()">
+        <option value="">全部部门</option>
+    </select>
+    <select class="form-select" style="width:140px;" id="filter-location" onchange="setFilterDirty()">
+        <option value="">全部位置</option>
+    </select>
+    <select class="form-select" style="width:118px;" id="page-size" onchange="changePageSize()">
+        <option value="10">10 条/页</option>
+        <option value="30">30 条/页</option>
+        <option value="50">50 条/页</option>
+    </select>
+    <button type="button" class="btn btn-outline" onclick="downloadAllDevices()">下载全部</button>
+    {% if session.get('user_role') == 'admin' %}
+    <a href="{{ request.script_root or '' }}/api/devices/import/template" class="btn btn-outline">下载模板</a>
+    <button type="button" class="btn btn-outline" onclick="openImportModal()">批量导入</button>
+    <button type="button" class="btn btn-primary" onclick="openDeviceModal()">添加设备</button>
+    {% endif %}
+</div>
+
+{% if session.get('user_role') == 'admin' %}
+<div class="bulk-bar" id="bulk-bar">
+    <span>已选择 <strong id="selected-count">0</strong> 台设备</span>
+    <button class="btn btn-outline" onclick="downloadSelectedDevices()">下载所选</button>
+    <button class="btn btn-outline" onclick="openBatchModal()">批量修改</button>
+    <button class="btn btn-outline" onclick="batchDelete()">批量删除</button>
+    <button class="btn btn-outline" onclick="clearSelection()">取消选择</button>
+</div>
+{% endif %}
+
+<div class="panel">
+    <div class="panel-header">
+        <h2>设备列表 <span id="device-count" style="font-size:12px;color:var(--text-muted);font-weight:400;"></span></h2>
+    </div>
+    <div class="panel-body">
+        <div class="list-top-controls">
+            <button type="button" class="btn btn-outline btn-sm" id="devices-toggle-list" onclick="toggleDevicesList()">折叠清单</button>
+            <span id="pagination-info-top" style="color:var(--text-muted);font-size:12px;">--</span>
+            <div class="pagination-actions top-pagination-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="page-prev-top" onclick="changePage(-1)">上一页</button>
+                <span id="pagination-page-top">--</span>
+                <button type="button" class="btn btn-outline btn-sm" id="page-next-top" onclick="changePage(1)">下一页</button>
+            </div>
+        </div>
+        <div class="device-table-wrap" id="devices-list-body">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    {% if session.get('user_role') == 'admin' %}
+                    <th style="width:40px;"><input type="checkbox" id="select-all" onclick="toggleSelectAll()"></th>
+                    {% endif %}
+                    <th class="sortable-head" onclick="toggleSort('device')">设备<span class="sort-indicator" id="sort-device"></span></th>
+                    <th class="sortable-head" onclick="toggleSort('device_type')">类型<span class="sort-indicator" id="sort-device_type"></span></th>
+                    <th class="sortable-head" onclick="toggleSort('group_info')">分组 / 部门 / 位置<span class="sort-indicator" id="sort-group_info"></span></th>
+                    <th class="sortable-head" onclick="toggleSort('model_info')">型号<span class="sort-indicator" id="sort-model_info"></span></th>
+                    <th class="sortable-head" onclick="toggleSort('service_tag')">设备SN号<span class="sort-indicator" id="sort-service_tag"></span></th>
+                    <th class="sortable-head" onclick="toggleSort('status')">状态<span class="sort-indicator" id="sort-status"></span></th>
+                    <th class="sortable-head" onclick="toggleSort('check_interval')">检测间隔<span class="sort-indicator" id="sort-check_interval"></span></th>
+                    <th class="sortable-head" onclick="toggleSort('last_check')">最后检测<span class="sort-indicator" id="sort-last_check"></span></th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="devices-tbody">
+                <tr><td colspan="10" style="text-align:center;padding:36px;color:var(--text-muted);">加载中...</td></tr>
+            </tbody>
+        </table>
+        </div>
+        <div class="pagination-bar" id="pagination-bar">
+            <span id="pagination-info">--</span>
+            <div class="pagination-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="page-prev" onclick="changePage(-1)">上一页</button>
+                <span id="pagination-page">--</span>
+                <button type="button" class="btn btn-outline btn-sm" id="page-next" onclick="changePage(1)">下一页</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="device-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="device-modal-title">添加设备</h3>
+            <button class="modal-close" onclick="closeDeviceModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="device-id">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>设备名称</label>
+                    <input type="text" class="form-input" id="dev-name">
+                </div>
+                <div class="form-group">
+                    <label>IP 地址</label>
+                    <input type="text" class="form-input" id="dev-ip">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>设备类型</label>
+                    <select class="form-select" id="dev-type" onchange="toggleDeviceType()">
+                        <option value="icmp">ICMP</option>
+                        <option value="idrac">iDRAC</option>
+                        <option value="trap">存储 Trap</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>分组</label>
+                    <select class="form-select" id="dev-group"></select>
+                </div>
+                <div class="form-group">
+                    <label>部门</label>
+                    <select class="form-select" id="dev-department"></select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>位置</label>
+                    <select class="form-select" id="dev-location"></select>
+                </div>
+                <div class="form-group">
+                    <label>设备SN号</label>
+                    <input type="text" class="form-input" id="dev-service-tag" placeholder="设备序列号">
+                </div>
+                <div class="form-group">
+                    <label>检测间隔 (秒)</label>
+                    <input type="number" class="form-input" id="dev-interval" value="60" min="10">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>描述</label>
+                <textarea class="form-textarea" id="dev-description"></textarea>
+            </div>
+
+            <div id="snmp-fields" style="display:none;">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>SNMP 版本</label>
+                        <select class="form-select" id="dev-snmp-version" onchange="toggleSnmpV3()">
+                            <option value="v2c">v2c</option>
+                            <option value="v3">v3</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>SNMP 端口</label>
+                        <input type="number" class="form-input" id="dev-snmp-port" value="161">
+                    </div>
+                </div>
+                <div class="form-group" id="snmp-community-wrap">
+                    <label>Community</label>
+                    <input type="text" class="form-input" id="dev-snmp-community" value="public">
+                </div>
+                <div id="snmp-v3-fields" style="display:none;">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>用户名</label>
+                            <input type="text" class="form-input" id="dev-snmp-username">
+                        </div>
+                        <div class="form-group">
+                            <label>认证协议</label>
+                            <select class="form-select" id="dev-snmp-auth-proto">
+                                <option value="">无</option>
+                                <option value="MD5">MD5</option>
+                                <option value="SHA">SHA</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>认证密码</label>
+                            <input type="password" class="form-input" id="dev-snmp-auth-pass">
+                        </div>
+                        <div class="form-group">
+                            <label>加密协议</label>
+                            <select class="form-select" id="dev-snmp-priv-proto">
+                                <option value="">无</option>
+                                <option value="DES">DES</option>
+                                <option value="AES">AES</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>加密密码</label>
+                        <input type="password" class="form-input" id="dev-snmp-priv-pass">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>告警屏蔽</label>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                    <label><input type="checkbox" class="suppress-check" value="offline"> 离线</label>
+                    <label><input type="checkbox" class="suppress-check" value="cpu_temp"> 温度</label>
+                    <label><input type="checkbox" class="suppress-check" value="fan"> 风扇</label>
+                    <label><input type="checkbox" class="suppress-check" value="power"> 电源</label>
+                    <label><input type="checkbox" class="suppress-check" value="disk"> 磁盘</label>
+                    <label><input type="checkbox" class="suppress-check" value="memory"> 内存</label>
+                    <label><input type="checkbox" class="suppress-check" value="hardware"> 硬件状态</label>
+                    <label><input type="checkbox" class="suppress-check" value="storage_trap"> 存储 Trap</label>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-switch">
+                    <input type="checkbox" id="dev-alert-enabled" checked>
+                    <span class="switch-track"></span>
+                    <span>启用告警通知</span>
+                </label>
+            </div>
+            <div id="device-test-result" style="display:none;padding:12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-light);font-size:12px;"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" id="test-device-btn" onclick="testConnection()">连接测试</button>
+            <button class="btn btn-outline" onclick="closeDeviceModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveDevice()">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="details-modal">
+    <div class="modal" style="width:min(1100px,96vw);">
+        <div class="modal-header">
+            <h3 id="details-title">设备详情</h3>
+            <button class="modal-close" onclick="closeDetailsModal()">×</button>
+        </div>
+        <div class="modal-body" id="details-body"></div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeDetailsModal()">关闭</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="import-modal">
+    <div class="modal" style="max-width:520px;">
+        <div class="modal-header">
+            <h3>批量导入设备</h3>
+            <button type="button" class="modal-close" onclick="closeImportModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>选择 XLSX 或 CSV 文件</label>
+                <input type="file" class="form-input" id="import-file" accept=".xlsx,.csv" style="padding:8px;">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline" onclick="closeImportModal()">取消</button>
+            <button type="button" id="import-btn" class="btn btn-primary" onclick="importDevices()">导入</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="batch-modal">
+    <div class="modal" style="max-width:560px;">
+        <div class="modal-header">
+            <h3>批量修改设备</h3>
+            <button class="modal-close" onclick="closeBatchModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>分组</label>
+                    <select class="form-select" id="batch-group"><option value="">保持不变</option></select>
+                </div>
+                <div class="form-group">
+                    <label>部门</label>
+                    <select class="form-select" id="batch-department"><option value="">保持不变</option></select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>位置</label>
+                    <select class="form-select" id="batch-location"><option value="">保持不变</option></select>
+                </div>
+                <div class="form-group">
+                    <label>检测间隔 (秒)</label>
+                    <input type="number" class="form-input" id="batch-interval" placeholder="保持不变">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>告警通知</label>
+                <select class="form-select" id="batch-alert-enabled">
+                    <option value="">保持不变</option>
+                    <option value="true">启用</option>
+                    <option value="false">关闭</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>告警屏蔽</label>
+                <select class="form-select" id="batch-suppress-mode">
+                    <option value="">保持不变</option>
+                    <option value="clear">清空</option>
+                    <option value="set">设置为以下项</option>
+                </select>
+            </div>
+            <div class="form-group" id="batch-suppress-wrap" style="display:none;">
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                    <label><input type="checkbox" class="batch-suppress-check" value="offline"> 离线</label>
+                    <label><input type="checkbox" class="batch-suppress-check" value="cpu_temp"> 温度</label>
+                    <label><input type="checkbox" class="batch-suppress-check" value="fan"> 风扇</label>
+                    <label><input type="checkbox" class="batch-suppress-check" value="power"> 电源</label>
+                    <label><input type="checkbox" class="batch-suppress-check" value="disk"> 磁盘</label>
+                    <label><input type="checkbox" class="batch-suppress-check" value="memory"> 内存</label>
+                    <label><input type="checkbox" class="batch-suppress-check" value="hardware"> 硬件状态</label>
+                    <label><input type="checkbox" class="batch-suppress-check" value="storage_trap"> 存储 Trap</label>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeBatchModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveBatchEdit()">保存</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let allDevices = [];
+    let settingsOptions = { groups: [], departments: [], locations: [] };
+    let selectedIds = new Set();
+    let deviceSort = { field: 'device', direction: 'asc' };
+    let currentPage = 1;
+    let pageSize = 10;
+    let deviceTotal = 0;
+    let devicePageCount = 1;
+    let devicesLoading = false;
+    let deviceFilterTimer = null;
+
+    const deviceTypeOrder = { icmp: 1, idrac: 2, trap: 3 };
+    const statusOrder = { critical: 1, warning: 2, offline: 3, online: 4, unknown: 5 };
+
+    function normalizeSortText(value) {
+        return String(value || '').trim().toLowerCase();
+    }
+
+    function normalizeSearchText(value) {
+        return String(value || '').trim().toLocaleLowerCase('zh-CN');
+    }
+
+    function parseSortTime(value) {
+        if (!value) return 0;
+        const normalized = String(value).replace(/-/g, '/');
+        const stamp = new Date(normalized).getTime();
+        return Number.isNaN(stamp) ? 0 : stamp;
+    }
+
+    function getDeviceSortValue(item, field) {
+        switch (field) {
+            case 'device':
+                return `${normalizeSortText(item.name)} ${normalizeSortText(item.ip)}`;
+            case 'device_type':
+                return deviceTypeOrder[item.device_type] || 99;
+            case 'group_info':
+                return `${normalizeSortText(item.group_name)}|${normalizeSortText(item.department)}|${normalizeSortText(item.location)}`;
+            case 'model_info':
+                return normalizeSortText(item.model);
+            case 'service_tag':
+                return normalizeSortText(item.service_tag);
+            case 'status':
+                return statusOrder[item.status] || 99;
+            case 'check_interval':
+                return item.device_type === 'trap' ? -1 : Number(item.check_interval || 0);
+            case 'last_check':
+                return parseSortTime(item.last_check);
+            default:
+                return normalizeSortText(item[field]);
+        }
+    }
+
+    function compareDeviceRows(a, b, field, direction) {
+        const left = getDeviceSortValue(a, field);
+        const right = getDeviceSortValue(b, field);
+        let result = 0;
+        if (typeof left === 'number' && typeof right === 'number') {
+            result = left - right;
+        } else {
+            result = String(left).localeCompare(String(right), 'zh-CN');
+        }
+        if (result === 0) {
+            result = normalizeSortText(a.name).localeCompare(normalizeSortText(b.name), 'zh-CN');
+        }
+        return direction === 'desc' ? -result : result;
+    }
+
+    function sortDevices(list) {
+        return [...list].sort((a, b) => compareDeviceRows(a, b, deviceSort.field, deviceSort.direction));
+    }
+
+    function updateSortIndicators() {
+        document.querySelectorAll('.sort-indicator').forEach((item) => {
+            item.textContent = '';
+        });
+        const active = document.getElementById(`sort-${deviceSort.field}`);
+        if (active) active.textContent = deviceSort.direction === 'asc' ? '▲' : '▼';
+    }
+
+    function toggleSort(field) {
+        if (deviceSort.field === field) {
+            deviceSort.direction = deviceSort.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            deviceSort.field = field;
+            deviceSort.direction = field === 'last_check' ? 'desc' : 'asc';
+        }
+        currentPage = 1;
+        loadDevices();
+    }
+
+    function populateSelect(id, items, placeholder) {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const current = select.value;
+        select.innerHTML = `<option value="">${placeholder}</option>` + items.map((item) => `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join('');
+        if (items.includes(current)) select.value = current;
+    }
+
+    function populateFormOptions() {
+        populateSelect('filter-group', settingsOptions.groups, '全部分组');
+        populateSelect('filter-department', settingsOptions.departments, '全部部门');
+        populateSelect('filter-location', settingsOptions.locations, '全部位置');
+
+        populateSelect('dev-group', settingsOptions.groups, '请选择分组');
+        populateSelect('dev-department', settingsOptions.departments, '请选择部门');
+        populateSelect('dev-location', settingsOptions.locations, '请选择位置');
+
+        populateSelect('batch-group', settingsOptions.groups, '保持不变');
+        populateSelect('batch-department', settingsOptions.departments, '保持不变');
+        populateSelect('batch-location', settingsOptions.locations, '保持不变');
+    }
+
+    async function loadOptions() {
+        const data = await apiCall('/api/settings');
+        if (!data) return;
+        settingsOptions.groups = String(data.settings.device_groups || '').split(',').map((item) => item.trim()).filter(Boolean);
+        settingsOptions.departments = String(data.settings.device_departments || '').split(',').map((item) => item.trim()).filter(Boolean);
+        settingsOptions.locations = String(data.settings.device_locations || '').split(',').map((item) => item.trim()).filter(Boolean);
+        populateFormOptions();
+    }
+
+    async function loadDevices() {
+        if (devicesLoading) return;
+        devicesLoading = true;
+        let data = null;
+        try {
+            const params = new URLSearchParams({
+                page: String(currentPage),
+                per_page: String(pageSize),
+                sort: deviceSort.field,
+                dir: deviceSort.direction,
+            });
+            const search = document.getElementById('search-input').value.trim();
+            const type = document.getElementById('filter-type').value;
+            const status = document.getElementById('filter-status').value;
+            const group = document.getElementById('filter-group').value;
+            const department = document.getElementById('filter-department').value;
+            const location = document.getElementById('filter-location').value;
+            if (search) params.set('search', search);
+            if (type) params.set('type', type);
+            if (status) params.set('status', status);
+            if (group) params.set('group', group);
+            if (department) params.set('department', department);
+            if (location) params.set('location', location);
+            data = await apiCall(`/api/devices?${params.toString()}`);
+        } finally {
+            devicesLoading = false;
+        }
+        if (!data) return;
+        allDevices = data.devices || [];
+        deviceTotal = Number(data.total || allDevices.length || 0);
+        devicePageCount = Math.max(1, Number(data.pages || 1));
+        const responsePage = Number(data.page || currentPage || 1);
+        currentPage = Math.min(Math.max(responsePage, 1), devicePageCount);
+        if (!allDevices.length && deviceTotal > 0 && currentPage !== responsePage) {
+            await loadDevices();
+            return;
+        }
+        renderDevices();
+    }
+
+    function filteredDevices() {
+        return allDevices;
+    }
+
+    function setFilterDirty() {
+        currentPage = 1;
+        clearTimeout(deviceFilterTimer);
+        deviceFilterTimer = setTimeout(loadDevices, 250);
+    }
+
+    function changePageSize() {
+        pageSize = Number(document.getElementById('page-size')?.value || 10);
+        currentPage = 1;
+        loadDevices();
+    }
+
+    function changePage(delta) {
+        currentPage += delta;
+        loadDevices();
+    }
+
+    function toggleDevicesList() {
+        const body = document.getElementById('devices-list-body');
+        const button = document.getElementById('devices-toggle-list');
+        if (!body || !button) return;
+        const collapsed = body.classList.toggle('collapsed-list');
+        button.textContent = collapsed ? '展开清单' : '折叠清单';
+    }
+
+    function updatePagination(total, pageCount, startIndex, visibleCount) {
+        const controls = [
+            {
+                info: document.getElementById('pagination-info'),
+                page: document.getElementById('pagination-page'),
+                prev: document.getElementById('page-prev'),
+                next: document.getElementById('page-next')
+            },
+            {
+                info: document.getElementById('pagination-info-top'),
+                page: document.getElementById('pagination-page-top'),
+                prev: document.getElementById('page-prev-top'),
+                next: document.getElementById('page-next-top')
+            }
+        ];
+        const applyState = (state) => {
+            controls.forEach(({ info, page, prev, next }) => {
+                if (!info || !page || !prev || !next) return;
+                info.textContent = state.info;
+                page.textContent = state.page;
+                prev.disabled = state.prevDisabled;
+                next.disabled = state.nextDisabled;
+            });
+        };
+        if (!total) {
+            applyState({ info: '共 0 条', page: '第 1 / 1 页', prevDisabled: true, nextDisabled: true });
+            return;
+        }
+        applyState({
+            info: `显示 ${startIndex + 1}-${startIndex + visibleCount} / 共 ${total} 条`,
+            page: `第 ${currentPage} / ${pageCount} 页`,
+            prevDisabled: currentPage <= 1,
+            nextDisabled: currentPage >= pageCount
+        });
+    }
+
+    function syncSelectAll(visibleRows) {
+        const selectAll = document.getElementById('select-all');
+        if (!selectAll) return;
+        const visibleIds = visibleRows.map((item) => Number(item.id));
+        const selectedVisible = visibleIds.filter((id) => selectedIds.has(id)).length;
+        selectAll.checked = visibleIds.length > 0 && selectedVisible === visibleIds.length;
+        selectAll.indeterminate = selectedVisible > 0 && selectedVisible < visibleIds.length;
+    }
+
+    function renderDevices() {
+        const list = filteredDevices();
+        const tbody = document.getElementById('devices-tbody');
+        const total = deviceTotal;
+        const pageCount = devicePageCount;
+        if (currentPage > pageCount) currentPage = pageCount;
+        if (currentPage < 1) currentPage = 1;
+        const startIndex = (currentPage - 1) * pageSize;
+        const visibleRows = list;
+
+        document.getElementById('device-count').textContent = `${total} 台`;
+        updateSortIndicators();
+        updatePagination(total, pageCount, startIndex, visibleRows.length);
+        syncSelectAll(visibleRows);
+        if (!visibleRows.length) {
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:36px;color:var(--text-muted);">暂无设备</td></tr>';
+            updateBulkBar();
+            return;
+        }
+        tbody.innerHTML = visibleRows.map((item) => `
+            <tr>
+                {% if session.get('user_role') == 'admin' %}
+                <td><input type="checkbox" class="device-check" value="${item.id}" ${selectedIds.has(item.id) ? 'checked' : ''} onchange="toggleSelect(${item.id}, this.checked)"></td>
+                {% endif %}
+                <td>
+                    <div style="font-weight:600;color:var(--text-primary);">${escapeHtml(item.name)}</div>
+                    <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(item.ip)}</div>
+                </td>
+                <td>${typeBadge(item.device_type)}</td>
+                <td>
+                    <div>${escapeHtml(item.group_name || '-')}</div>
+                    <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(item.department || '-')} / ${escapeHtml(item.location || '-')}</div>
+                </td>
+                <td>${escapeHtml(item.model || '-')}</td>
+                <td>${escapeHtml(item.service_tag || '-')}</td>
+                <td>${statusBadge(item.status)}</td>
+                <td>${item.device_type === 'trap' ? 'Trap 被动接收' : `${escapeHtml(String(item.check_interval || 0))}s`}</td>
+                <td>
+                    <div>${escapeHtml(item.last_check || '-')}</div>
+                    <div style="font-size:12px;color:var(--text-muted);">下次: ${escapeHtml(item.schedule?.next_run_time || (item.device_type === 'trap' ? '被动接收' : '-'))}</div>
+                </td>
+                <td style="white-space:nowrap;">
+                    <button class="btn btn-outline btn-sm" onclick="showDetails(${item.id})">详情</button>
+                    <button class="btn btn-outline btn-sm" onclick="downloadDevice(${item.id})">下载</button>
+                    {% if session.get('user_role') == 'admin' %}
+                    <button class="btn btn-outline btn-sm" onclick="editDevice(${item.id})">编辑</button>
+                    <button class="btn btn-outline btn-sm" onclick="manualCheck(${item.id})" ${item.device_type === 'trap' ? 'disabled' : ''}>检测</button>
+                    <button class="btn btn-outline btn-sm" onclick="deleteDevice(${item.id})">删除</button>
+                    {% endif %}
+                </td>
+            </tr>
+        `).join('');
+        updateBulkBar();
+        syncSelectAll(visibleRows);
+    }
+
+    function toggleSelect(id, checked) {
+        if (checked) selectedIds.add(id);
+        else selectedIds.delete(id);
+        updateBulkBar();
+    }
+
+    function toggleSelectAll() {
+        const selectAll = document.getElementById('select-all');
+        const checked = !!selectAll?.checked;
+        document.querySelectorAll('.device-check').forEach((item) => {
+            item.checked = checked;
+            const id = Number(item.value);
+            if (checked) selectedIds.add(id);
+            else selectedIds.delete(id);
+        });
+        updateBulkBar();
+    }
+
+    function clearSelection() {
+        selectedIds.clear();
+        const selectAll = document.getElementById('select-all');
+        if (selectAll) {
+            selectAll.checked = false;
+            selectAll.indeterminate = false;
+        }
+        document.querySelectorAll('.device-check').forEach((item) => { item.checked = false; });
+        updateBulkBar();
+    }
+
+    function updateBulkBar() {
+        const bar = document.getElementById('bulk-bar');
+        if (!bar) return;
+        document.getElementById('selected-count').textContent = selectedIds.size;
+        bar.style.display = selectedIds.size > 0 ? 'flex' : 'none';
+    }
+
+    const exportColumns = [
+        ['name', '设备名称'],
+        ['ip', 'IP地址'],
+        ['device_type', '类型'],
+        ['status', '状态'],
+        ['group_name', '分组'],
+        ['department', '部门'],
+        ['location', '位置'],
+        ['model', '型号'],
+        ['service_tag', '设备SN号'],
+        ['check_interval', '检测间隔(秒)'],
+        ['last_check', '最后检测'],
+        ['next_run_time', '下次检测'],
+        ['alert_enabled', '告警通知']
+    ];
+
+    function csvCell(value) {
+        const text = String(value ?? '').replace(/"/g, '""');
+        return /[",\r\n]/.test(text) ? `"${text}"` : text;
+    }
+
+    function safeFileName(value) {
+        return String(value || 'device').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '') || 'device';
+    }
+
+    function exportDeviceRows(rows, filename) {
+        if (!rows.length) {
+            showToast('没有可下载的数据', 'warning');
+            return;
+        }
+        const normalized = rows.map((item) => ({
+            ...item,
+            next_run_time: item.schedule?.next_run_time || '',
+            alert_enabled: item.alert_enabled === undefined ? '' : (item.alert_enabled ? '是' : '否')
+        }));
+        const csvRows = [exportColumns.map(([, label]) => label)];
+        normalized.forEach((item) => csvRows.push(exportColumns.map(([key]) => item[key] ?? '')));
+        const csv = csvRows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    function downloadDevice(id) {
+        const item = allDevices.find((row) => Number(row.id) === Number(id));
+        if (!item) return;
+        exportDeviceRows([item], `lippi-pulse-device-${safeFileName(item.name || item.ip || id)}.csv`);
+    }
+
+    async function loadAllDeviceRows() {
+        const data = await apiCall('/api/devices');
+        return (data && data.devices) || [];
+    }
+
+    async function downloadSelectedDevices() {
+        const rows = (await loadAllDeviceRows()).filter((item) => selectedIds.has(Number(item.id)));
+        exportDeviceRows(rows, `lippi-pulse-devices-selected-${new Date().toISOString().slice(0, 10)}.csv`);
+    }
+
+    async function downloadAllDevices() {
+        exportDeviceRows(sortDevices(await loadAllDeviceRows()), `lippi-pulse-devices-all-${new Date().toISOString().slice(0, 10)}.csv`);
+    }
+    function resetDeviceForm() {
+        document.getElementById('device-id').value = '';
+        document.getElementById('device-modal-title').textContent = '添加设备';
+        document.getElementById('dev-name').value = '';
+        document.getElementById('dev-ip').value = '';
+        document.getElementById('dev-type').value = 'icmp';
+        document.getElementById('dev-group').value = settingsOptions.groups[0] || '';
+        document.getElementById('dev-department').value = settingsOptions.departments[0] || '';
+        document.getElementById('dev-location').value = settingsOptions.locations[0] || '';
+        document.getElementById('dev-service-tag').value = '';
+        document.getElementById('dev-interval').value = '60';
+        document.getElementById('dev-description').value = '';
+        document.getElementById('dev-snmp-version').value = 'v2c';
+        document.getElementById('dev-snmp-community').value = 'public';
+        document.getElementById('dev-snmp-port').value = '161';
+        document.getElementById('dev-snmp-username').value = '';
+        document.getElementById('dev-snmp-auth-proto').value = '';
+        document.getElementById('dev-snmp-auth-pass').value = '';
+        document.getElementById('dev-snmp-priv-proto').value = '';
+        document.getElementById('dev-snmp-priv-pass').value = '';
+        document.getElementById('dev-alert-enabled').checked = true;
+        document.querySelectorAll('.suppress-check').forEach((item) => { item.checked = false; });
+        setTestResult('', 'info', false);
+        toggleDeviceType();
+    }
+
+    function openDeviceModal() {
+        resetDeviceForm();
+        document.getElementById('device-modal').classList.add('active');
+    }
+
+    function closeDeviceModal() {
+        document.getElementById('device-modal').classList.remove('active');
+    }
+
+    function toggleDeviceType() {
+        const type = document.getElementById('dev-type').value;
+        const snmpVisible = type === 'idrac';
+        document.getElementById('snmp-fields').style.display = snmpVisible ? '' : 'none';
+        document.getElementById('dev-interval').disabled = type === 'trap';
+        if (type === 'trap') document.getElementById('dev-interval').value = '0';
+        else if (Number(document.getElementById('dev-interval').value || 0) < 10) document.getElementById('dev-interval').value = '60';
+        toggleSnmpV3();
+    }
+
+    function toggleSnmpV3() {
+        const isV3 = document.getElementById('dev-snmp-version').value === 'v3';
+        document.getElementById('snmp-community-wrap').style.display = isV3 ? 'none' : '';
+        document.getElementById('snmp-v3-fields').style.display = isV3 ? '' : 'none';
+    }
+
+    function collectDevicePayload() {
+        return {
+            name: document.getElementById('dev-name').value.trim(),
+            ip: document.getElementById('dev-ip').value.trim(),
+            device_type: document.getElementById('dev-type').value,
+            group_name: document.getElementById('dev-group').value,
+            department: document.getElementById('dev-department').value,
+            location: document.getElementById('dev-location').value,
+            service_tag: document.getElementById('dev-service-tag').value.trim(),
+            description: document.getElementById('dev-description').value,
+            check_interval: document.getElementById('dev-type').value === 'trap' ? 0 : Number(document.getElementById('dev-interval').value || 60),
+            snmp_version: document.getElementById('dev-snmp-version').value,
+            snmp_community: document.getElementById('dev-snmp-community').value,
+            snmp_port: Number(document.getElementById('dev-snmp-port').value || 161),
+            snmp_username: document.getElementById('dev-snmp-username').value,
+            snmp_auth_protocol: document.getElementById('dev-snmp-auth-proto').value,
+            snmp_auth_password: document.getElementById('dev-snmp-auth-pass').value,
+            snmp_priv_protocol: document.getElementById('dev-snmp-priv-proto').value,
+            snmp_priv_password: document.getElementById('dev-snmp-priv-pass').value,
+            alert_enabled: document.getElementById('dev-alert-enabled').checked,
+            suppressed_alerts: Array.from(document.querySelectorAll('.suppress-check:checked')).map((item) => item.value).join(',')
+        };
+    }
+
+    function setTestResult(message, type = 'info', visible = true) {
+        const box = document.getElementById('device-test-result');
+        if (!visible) {
+            box.style.display = 'none';
+            box.innerHTML = '';
+            return;
+        }
+        const colors = {
+            info: 'rgba(59,130,246,0.12)',
+            success: 'rgba(16,185,129,0.14)',
+            error: 'rgba(239,68,68,0.14)'
+        };
+        box.style.display = '';
+        box.style.background = colors[type] || colors.info;
+        box.innerHTML = message;
+    }
+
+    async function editDevice(id) {
+        const data = await apiCall(`/api/devices/${id}`);
+        if (!data || !data.device) return;
+        const item = data.device;
+        resetDeviceForm();
+        document.getElementById('device-id').value = item.id;
+        document.getElementById('device-modal-title').textContent = '编辑设备';
+        document.getElementById('dev-name').value = item.name || '';
+        document.getElementById('dev-ip').value = item.ip || '';
+        document.getElementById('dev-type').value = item.device_type || 'icmp';
+        document.getElementById('dev-group').value = item.group_name || '';
+        document.getElementById('dev-department').value = item.department || '';
+        document.getElementById('dev-location').value = item.location || '';
+        document.getElementById('dev-service-tag').value = item.service_tag && item.service_tag !== '-' ? item.service_tag : '';
+        document.getElementById('dev-interval').value = item.check_interval || 60;
+        document.getElementById('dev-description').value = item.description || '';
+        document.getElementById('dev-snmp-version').value = item.snmp_version || 'v2c';
+        document.getElementById('dev-snmp-community').value = item.snmp_community || 'public';
+        document.getElementById('dev-snmp-port').value = item.snmp_port || 161;
+        document.getElementById('dev-snmp-username').value = item.snmp_username || '';
+        document.getElementById('dev-snmp-auth-proto').value = item.snmp_auth_protocol || '';
+        document.getElementById('dev-snmp-auth-pass').value = '';
+        document.getElementById('dev-snmp-priv-proto').value = item.snmp_priv_protocol || '';
+        document.getElementById('dev-snmp-priv-pass').value = '';
+        document.getElementById('dev-alert-enabled').checked = !!item.alert_enabled;
+        const suppressed = String(item.suppressed_alerts || '').split(',').map((entry) => entry.trim()).filter(Boolean);
+        document.querySelectorAll('.suppress-check').forEach((itemCheck) => {
+            itemCheck.checked = suppressed.includes(itemCheck.value);
+        });
+        toggleDeviceType();
+        document.getElementById('device-modal').classList.add('active');
+    }
+
+    async function saveDevice() {
+        const id = document.getElementById('device-id').value;
+        const payload = collectDevicePayload();
+        if (!payload.name || !payload.ip) {
+            showToast('设备名称和 IP 地址不能为空', 'warning');
+            return;
+        }
+        const data = await apiCall(id ? `/api/devices/${id}` : '/api/devices', {
+            method: id ? 'PUT' : 'POST',
+            body: JSON.stringify(payload)
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            closeDeviceModal();
+            loadDevices();
+        }
+    }
+
+    async function testConnection() {
+        const payload = collectDevicePayload();
+        if (!payload.ip) {
+            showToast('请先填写 IP 地址', 'warning');
+            return;
+        }
+        const btn = document.getElementById('test-device-btn');
+        btn.disabled = true;
+        btn.textContent = '测试中...';
+        const data = await apiCall('/api/devices/test-connection', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+        btn.disabled = false;
+        btn.textContent = '连接测试';
+        if (!data) return;
+
+        if (data.type === 'icmp') {
+            setTestResult(`
+                <div style="font-weight:600;color:var(--text-primary);">${escapeHtml(data.message)}</div>
+                <div style="margin-top:6px;">延迟: ${escapeHtml(String(data.latency || 0))} ms | 丢包: ${escapeHtml(String(data.loss || 0))}%</div>
+            `, data.success ? 'success' : 'error');
+            return;
+        }
+        if (data.type === 'idrac') {
+            setTestResult(`
+                <div style="font-weight:600;color:var(--text-primary);">${escapeHtml(data.message)}</div>
+                <div style="margin-top:6px;">状态: ${escapeHtml(data.status || '-')} | 型号: ${escapeHtml(data.model || '-')} | 设备SN号: ${escapeHtml(data.service_tag || '-')}</div>
+            `, data.success ? 'success' : 'error');
+            return;
+        }
+        setTestResult(`
+            <div style="font-weight:600;color:var(--text-primary);">${escapeHtml(data.message)}</div>
+            <div style="margin-top:6px;">监听: ${escapeHtml(data.listener || '-')}</div>
+            ${data.hint ? `<div style="margin-top:6px;">${escapeHtml(data.hint)}</div>` : ''}
+            ${data.last_error ? `<div style="margin-top:6px;color:#fca5a5;">错误: ${escapeHtml(data.last_error)}</div>` : ''}
+        `, data.success ? 'success' : 'info');
+    }
+
+    async function deleteDevice(id) {
+        const item = allDevices.find((row) => row.id === id);
+        if (!item) return;
+        if (!confirm(`确定删除设备 ${item.name} 吗？`)) return;
+        const data = await apiCall(`/api/devices/${id}`, { method: 'DELETE' });
+        if (data) {
+            showToast(data.message, 'success');
+            loadDevices();
+        }
+    }
+
+    async function manualCheck(id) {
+        const data = await apiCall(`/api/devices/${id}/check`, {
+            method: 'POST',
+            body: JSON.stringify({})
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            setTimeout(loadDevices, 1200);
+            setTimeout(loadDevices, 5000);
+        }
+    }
+
+    function openImportModal() {
+        document.getElementById('import-file').value = '';
+        document.getElementById('import-modal').classList.add('active');
+    }
+
+    function closeImportModal() {
+        document.getElementById('import-modal').classList.remove('active');
+    }
+
+    async function importDevices() {
+        const file = document.getElementById('import-file').files[0];
+        if (!file) {
+            showToast('请先选择文件', 'warning');
+            return;
+        }
+        const btn = document.getElementById('import-btn');
+        btn.disabled = true;
+        btn.textContent = '导入中...';
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            const data = await apiCall('/api/devices/import', {
+                method: 'POST',
+                body: formData
+            });
+            if (data) {
+                let message = `导入完成，新增 ${data.imported || 0}，更新 ${data.updated || 0}`;
+                if (data.skipped) message += `，跳过 ${data.skipped}`;
+                showToast(message, 'success');
+                if (data.errors && data.errors.length) {
+                    alert(`部分数据导入失败：\n${data.errors.slice(0, 10).join('\n')}`);
+                }
+                closeImportModal();
+                loadDevices();
+            }
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '导入';
+        }
+    }
+
+    function openBatchModal() {
+        if (!selectedIds.size) {
+            showToast('请先选择设备', 'warning');
+            return;
+        }
+        document.getElementById('batch-group').value = '';
+        document.getElementById('batch-department').value = '';
+        document.getElementById('batch-location').value = '';
+        document.getElementById('batch-interval').value = '';
+        document.getElementById('batch-alert-enabled').value = '';
+        document.getElementById('batch-suppress-mode').value = '';
+        document.getElementById('batch-suppress-wrap').style.display = 'none';
+        document.querySelectorAll('.batch-suppress-check').forEach((item) => { item.checked = false; });
+        document.getElementById('batch-modal').classList.add('active');
+    }
+
+    function closeBatchModal() {
+        document.getElementById('batch-modal').classList.remove('active');
+    }
+
+    document.addEventListener('change', (event) => {
+        if (event.target && event.target.id === 'batch-suppress-mode') {
+            document.getElementById('batch-suppress-wrap').style.display = event.target.value === 'set' ? '' : 'none';
+        }
+    });
+
+    async function saveBatchEdit() {
+        if (!selectedIds.size) return;
+        const updates = {};
+        if (document.getElementById('batch-group').value) updates.group_name = document.getElementById('batch-group').value;
+        if (document.getElementById('batch-department').value) updates.department = document.getElementById('batch-department').value;
+        if (document.getElementById('batch-location').value) updates.location = document.getElementById('batch-location').value;
+        if (document.getElementById('batch-interval').value) updates.check_interval = Number(document.getElementById('batch-interval').value);
+        if (document.getElementById('batch-alert-enabled').value) updates.alert_enabled = document.getElementById('batch-alert-enabled').value;
+        if (document.getElementById('batch-suppress-mode').value === 'clear') {
+            updates.suppressed_alerts = '';
+        } else if (document.getElementById('batch-suppress-mode').value === 'set') {
+            updates.suppressed_alerts = Array.from(document.querySelectorAll('.batch-suppress-check:checked')).map((item) => item.value).join(',');
+        }
+        if (!Object.keys(updates).length) {
+            showToast('没有可更新的字段', 'warning');
+            return;
+        }
+        const data = await apiCall('/api/devices/batch-update', {
+            method: 'POST',
+            body: JSON.stringify({ ids: Array.from(selectedIds), updates })
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            closeBatchModal();
+            clearSelection();
+            loadDevices();
+        }
+    }
+
+    async function batchDelete() {
+        if (!selectedIds.size) {
+            showToast('请先选择设备', 'warning');
+            return;
+        }
+        if (!confirm(`确定删除 ${selectedIds.size} 台设备吗？`)) return;
+        const data = await apiCall('/api/devices/batch-delete', {
+            method: 'POST',
+            body: JSON.stringify({ ids: Array.from(selectedIds) })
+        });
+        if (data) {
+            showToast(data.message, 'success');
+            clearSelection();
+            loadDevices();
+        }
+    }
+
+    function renderTrapSection(device) {
+        const trap = (device.idrac_data && device.idrac_data.trap) || {};
+        const alertRows = device.trap_alerts || [];
+        const eventRows = device.trap_events || [];
+        const varBinds = trap.var_binds || [];
+        return `
+            <div class="mini-card">
+                <div style="font-size:12px;color:var(--text-muted);">最近 Trap</div>
+                <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-top:6px;">${escapeHtml(trap.message || '暂无 Trap 消息')}</div>
+                <div style="margin-top:10px;font-size:12px;color:var(--text-secondary);">OID: ${escapeHtml(trap.trap_oid || device.service_tag || '-')}</div>
+                <div style="margin-top:6px;font-size:12px;color:var(--text-secondary);">来源: ${escapeHtml(trap.source_ip || device.ip)}</div>
+                ${trap.detail ? `<pre style="margin-top:12px;white-space:pre-wrap;background:rgba(0,0,0,0.18);padding:12px;border-radius:10px;">${escapeHtml(trap.detail)}</pre>` : ''}
+            </div>
+            <div class="detail-grid" style="margin-top:16px;">
+                <div class="mini-card">
+                    <div style="font-weight:600;color:var(--text-primary);margin-bottom:10px;">Trap 告警</div>
+                    ${alertRows.length ? `
+                        <table class="data-table" style="font-size:12px;">
+                            ${alertRows.map((item) => `
+                                <tr>
+                                    <td>${escapeHtml(item.created_at)}</td>
+                                    <td>${severityBadge(item.severity)}</td>
+                                    <td>${escapeHtml(item.message)}</td>
+                                    <td>${escapeHtml(item.status)}</td>
+                                </tr>
+                            `).join('')}
+                        </table>
+                    ` : '<div style="color:var(--text-muted);font-size:12px;">暂无 Trap 告警</div>'}
+                </div>
+                <div class="mini-card">
+                    <div style="font-weight:600;color:var(--text-primary);margin-bottom:10px;">Trap 审计</div>
+                    ${eventRows.length ? `
+                        <table class="data-table" style="font-size:12px;">
+                            ${eventRows.map((item) => `
+                                <tr>
+                                    <td>${escapeHtml(item.timestamp)}</td>
+                                    <td>${escapeHtml(item.level)}</td>
+                                    <td>${escapeHtml(item.message)}</td>
+                                </tr>
+                            `).join('')}
+                        </table>
+                    ` : '<div style="color:var(--text-muted);font-size:12px;">暂无 Trap 审计</div>'}
+                </div>
+            </div>
+            ${varBinds.length ? `
+                <div class="mini-card" style="margin-top:16px;">
+                    <div style="font-weight:600;color:var(--text-primary);margin-bottom:10px;">原始 VarBind</div>
+                    <table class="data-table" style="font-size:12px;">
+                        ${varBinds.map((item) => `<tr><td style="font-family:monospace;">${escapeHtml(item.oid)}</td><td>${escapeHtml(item.value)}</td></tr>`).join('')}
+                    </table>
+                </div>
+            ` : ''}
+        `;
+    }
+
+    function renderIdracSection(device) {
+        const data = device.idrac_data || {};
+        const system = data.system || {};
+        function renderTable(title, rows, fields) {
+            if (!rows || !rows.length) return '';
+            return `
+                <div class="mini-card">
+                    <div style="font-weight:600;color:var(--text-primary);margin-bottom:10px;">${title}</div>
+                    <table class="data-table" style="font-size:12px;">
+                        ${rows.map((row) => `<tr>${fields.map((field) => `<td>${escapeHtml(String(row[field] ?? '-'))}</td>`).join('')}</tr>`).join('')}
+                    </table>
+                </div>
+            `;
+        }
+        return `
+            <div class="mini-card" style="margin-bottom:16px;">
+                <div style="font-size:12px;color:var(--text-muted);">系统信息</div>
+                <div style="margin-top:8px;color:var(--text-primary);">
+                    型号: <strong>${escapeHtml(system.model || device.model || '-')}</strong> |
+                    设备SN号: <strong>${escapeHtml(system.service_tag || device.service_tag || '-')}</strong> |
+                    BIOS: <strong>${escapeHtml(system.bios_version || '-')}</strong> |
+                    iDRAC: <strong>${escapeHtml(system.idrac_version || '-')}</strong>
+                    ${system.storage_status ? ` | 存储: <strong>${escapeHtml(system.storage_status)}</strong>` : ''}
+                </div>
+            </div>
+            <div class="detail-grid">
+                ${renderTable('温度', data.temperatures || [], ['location', 'temp_c', 'status'])}
+                ${renderTable('风扇', data.fans || [], ['location', 'rpm', 'status'])}
+                ${renderTable('电源', data.power_supplies || [], ['location', 'status'])}
+                ${renderTable('物理磁盘', data.disks || [], ['name', 'state', 'component_status', 'smart_alert', 'status'])}
+                ${renderTable('虚拟磁盘', data.virtual_disks || [], ['name', 'state', 'component_status', 'status'])}
+                ${renderTable('内存', data.memory || [], ['location', 'size_gb', 'status'])}
+            </div>
+        `;
+    }
+
+    async function showDetails(id) {
+        document.getElementById('details-title').textContent = '设备详情';
+        document.getElementById('details-body').innerHTML = '<div style="padding:30px;text-align:center;color:var(--text-muted);">加载中...</div>';
+        document.getElementById('details-modal').classList.add('active');
+        const data = await apiCall(`/api/devices/${id}`);
+        if (!data || !data.device) {
+            closeDetailsModal();
+            return;
+        }
+        const device = data.device;
+        let html = `
+            <div class="detail-grid" style="margin-bottom:16px;">
+                <div class="mini-card">
+                    <div style="font-size:12px;color:var(--text-muted);">基本信息</div>
+                    <div style="margin-top:8px;line-height:1.9;">
+                        <div>设备: <strong>${escapeHtml(device.name)}</strong></div>
+                        <div>IP: <strong>${escapeHtml(device.ip)}</strong></div>
+                        <div>设备SN号: <strong>${escapeHtml(device.service_tag || '-')}</strong></div>
+                        <div>类型: ${typeBadge(device.device_type)}</div>
+                        <div>状态: ${statusBadge(device.status)}</div>
+                    </div>
+                </div>
+                <div class="mini-card">
+                    <div style="font-size:12px;color:var(--text-muted);">监控信息</div>
+                    <div style="margin-top:8px;line-height:1.9;">
+                        <div>分组: <strong>${escapeHtml(device.group_name || '-')}</strong></div>
+                        <div>部门: <strong>${escapeHtml(device.department || '-')}</strong></div>
+                        <div>位置: <strong>${escapeHtml(device.location || '-')}</strong></div>
+                        <div>最后检测: <strong>${escapeHtml(device.last_check || '-')}</strong></div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        if (device.device_type === 'trap') {
+            html += renderTrapSection(device);
+        } else if (device.device_type === 'idrac') {
+            html += renderIdracSection(device);
+            if ((device.trap_alerts || []).length || (device.trap_events || []).length) {
+                html += `<div style="margin-top:16px;">${renderTrapSection(device)}</div>`;
+            }
+        } else {
+            html += `
+                <div class="mini-card">
+                    <div style="font-size:12px;color:var(--text-muted);">ICMP 指标</div>
+                    <div style="margin-top:8px;color:var(--text-primary);">延迟: ${escapeHtml(String(device.ping_latency || 0))} ms | 丢包: ${escapeHtml(String(device.ping_loss || 0))}%</div>
+                </div>
+            `;
+        }
+
+        document.getElementById('details-title').textContent = `详情 - ${device.name}`;
+        document.getElementById('details-body').innerHTML = html;
+    }
+
+    function closeDetailsModal() {
+        document.getElementById('details-modal').classList.remove('active');
+    }
+
+    loadOptions();
+    loadDevices();
+    setInterval(() => {
+        const anyModalOpen = Array.from(document.querySelectorAll('.modal-overlay')).some((item) => item.classList.contains('active'));
+        if (document.visibilityState === 'visible' && !anyModalOpen && selectedIds.size === 0) loadDevices();
+    }, 15000);
+</script>
+{% endblock %}
